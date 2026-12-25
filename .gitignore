@@ -1,0 +1,17 @@
+node_modules/
+dist/
+data/
+*.sqlite
+*.sqlite-*
+.env
+.env.*
+!.env.example
+test-results/
+playwright-report/
+coverage/
+.DS_Store
+reference/river_sim
+*.tsbuildinfo
+
+# The research brief stays private (it describes the study design)
+docs/BRIEF.md

@@ -1,0 +1,7 @@
+# Two short rounds with a break between them; scores start again in each round.
+id: integ-rounds
+label: Integrity, two rounds
+group: { size: 2, min: 1 }
+rounds: { count: 2, durationSeconds: 5, countdownSeconds: 1, breakSeconds: 2, carryScores: false }
+oranges: { initial: 30 }
+trash: { initial: 3 }

@@ -1,0 +1,12 @@
+# The open field with fixed starting points two units apart, so that players start within
+# punishing range of each other.
+id: integ-close
+name: Open field, close starts
+bounds: { xMin: -27.45, xMax: 28.45, yMin: -14.45, yMax: 14.45 }
+cells:  { xMin: -27, xMax: 28, yMin: -14, yMax: 14 }
+orchards:
+  - { id: orchard, xMin: -27, xMax: 28, yMin: -14, yMax: 2 }
+rivers:
+  - { id: river,   xMin: -27, xMax: 28, yMin: 6,   yMax: 14 }
+walls: []
+starts: { mode: fixed, points: [[0, -5], [2, -5], [4, -5]] }

@@ -1,0 +1,29 @@
+# The whole Prolific flow for four people: every step on, a 25-second game for four seats.
+# Open with PROLIFIC_PID, STUDY_ID and SESSION_ID, each 24 letters or digits.
+id: e2e-prolific
+title: River commons (end-to-end)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: E2EDONE }
+    no_group:    { code: E2ENOGROUP }
+    dropped:     { code: E2EDROPPED }
+    failed_quiz: { code: E2EQUIZ }
+    declined:    { code: E2EDECLINED }
+conditions: { assign: fixed, list: [e2e-four] }
+device: { desktopOnly: true, minWidth: 900 }
+consent: content/e2e-consent.md
+pay: { base: "£1.00", bonusPerPoint: 0.01, currency: GBP, waitingNote: "You are paid for the time you wait." }
+questions:
+  pre:
+    - { id: ready, type: single, text: "Are you ready to start?", choices: [Yes, Not yet] }
+  post:
+    - id: easy
+      type: likert
+      text: "The game was easy to play."
+      scale: 5
+      labels: ["Strongly disagree", "Strongly agree"]
+    - { id: notes, type: text, text: "Any notes?", required: false }
+quiz: { auto: true, attempts: 2 }
+practice: { durationSeconds: 10 }
+waiting: { maxWaitSeconds: 180, readySeconds: 15, onShortfall: release }

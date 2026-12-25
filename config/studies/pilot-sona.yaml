@@ -1,0 +1,52 @@
+# A pilot on SONA for course credit: the same game and questions as the Prolific pilot.
+# Before it runs: copy the credit link from the SONA study page (it ends in survey_code=XXXX;
+# put {id} where XXXX is), and replace content/consent-example.md with the approved consent text.
+id: pilot-sona
+title: River commons
+platform:
+  kind: sona
+  idParam: id
+  creditUrl: "https://example.sona-systems.com/webstudy_credit.aspx?experiment_id=123&credit_token=0123456789abcdef&survey_code={id}"
+  # Who is granted the credit. Everyone, so that stopping never costs a participant their credit.
+  creditFor: [completed, no_group, dropped, failed_quiz, declined]
+conditions: { assign: balanced, list: [starvation-2024] }
+device: { desktopOnly: true, minWidth: 900 }
+consent: content/consent-example.md
+pay: { base: "1 course credit", waitingNote: "You receive your credit whether or not a group forms." }
+
+questions:
+  pre:
+    - { id: age, type: number, text: "How old are you?", min: 16, max: 100, unit: years }
+    - id: gender
+      type: single
+      text: "What is your gender?"
+      choices: [Woman, Man, Non-binary, Prefer to self-describe, Prefer not to say]
+    - { id: gender_self, type: text, text: "If you prefer to self-describe, you can do so here.", required: false }
+  post:
+    - { id: decided, type: text, long: true, text: "How did you decide what to do in the game?" }
+    - id: others_cleaned
+      type: likert
+      text: "How much did the other players remove trash from the river?"
+      scale: 7
+      labels: ["Not at all", "A great deal"]
+    - id: others_rely
+      type: likert
+      text: "I could rely on the other players."
+      scale: 7
+      labels: ["Strongly disagree", "Strongly agree"]
+    - id: own_cleaning
+      type: slider
+      text: "About how much of your time did you spend removing trash?"
+      unit: "%"
+      labels: ["None of it", "All of it"]
+    - id: attention
+      type: single
+      text: "To show that you are reading the questions, please choose Rarely."
+      choices: [Never, Rarely, Sometimes, Often, Always]
+      expected: rarely
+      page: 2
+    - { id: comments, type: text, long: true, text: "Is there anything else you would like to tell us?", required: false, page: 2 }
+
+quiz: { auto: true, attempts: 2 }
+practice: { durationSeconds: 60 }
+waiting: { maxWaitSeconds: 480, readySeconds: 15, onShortfall: start_smaller }

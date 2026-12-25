@@ -1,0 +1,71 @@
+// The queue and game rooms (SPEC 9 and 10) on the Colyseus server. The queue rooms carry the
+// waiting browsers' connections to the QueueService; when a group is ready the launcher makes a
+// game room for it. docs/ROOMS.md describes both life cycles, every message and the timing.
+import type { Server } from '@colyseus/core';
+import { ROOMS } from '@river/shared';
+import type { ServerDeps } from '../deps.js';
+import { metrics } from '../metrics.js';
+import { GameLauncher } from './game/launcher.js';
+import { GameRegistry } from './game/registry.js';
+import { PendingEndings } from './game/endings.js';
+import { GameRoom, type GameRoomOptions } from './game/room.js';
+import { SpectatorGate } from './game/spectators.js';
+import { configureMatchmaker } from './matchmaker.js';
+import { QueueRoom, type QueueRoomOptions } from './queue/room.js';
+import { QueueService } from './queue/service.js';
+
+export interface Rooms {
+  /**
+   * At shutdown: form no new games, let running games finish for up to `seconds`, then stop
+   * the rest. When it resolves, every game has ended or been interrupted in the database, its
+   * sessions have moved on, and its writer is closed.
+   */
+  drain(seconds: number): Promise<void>;
+}
+
+export function registerRooms(gameServer: Server, deps: ServerDeps): Rooms {
+  metrics?.watch(deps);
+  configureMatchmaker(deps.env);
+  const games = new GameRegistry();
+  const launcher = new GameLauncher(games);
+  const queues = new QueueService(deps, launcher);
+  const stopTakeovers = deps.sessions.events.on('takeover', ({ sessionId, previousTab }) => games.bySession(sessionId)?.takeOver(sessionId, previousTab));
+
+  const queueOptions: QueueRoomOptions = { queues, sessions: deps.sessions, log: deps.log };
+  const spectators = new SpectatorGate(deps.env.adminToken, deps.log, () => deps.now());
+  const endings = new PendingEndings(deps.log);
+  const gameOptions: GameRoomOptions = { context: { deps, launcher, games, spectators, endings } };
+  gameServer.define(ROOMS.queue, QueueRoom, queueOptions);
+  gameServer.define(ROOMS.game, GameRoom, gameOptions);
+  queues.start();
+
+  const stop = () => {
+    queues.stop();
+    endings.stop();
+    stopTakeovers();
+  };
+  // Also when the server closes without a drain (it could not start listening).
+  gameServer.onShutdown(stop);
+
+  return {
+    async drain(seconds) {
+      queues.stopForming();
+      await launcher.stop();
+      await settledWithin(
+        games.running().map((game) => game.settled),
+        seconds * 1000,
+      );
+      for (const game of games.running()) game.interrupt('drain', `the server is shutting down and the game could not finish within ${seconds} seconds`);
+      stop();
+    },
+  };
+}
+
+/** Waits for every promise, or for `ms`, whichever comes first. */
+async function settledWithin(promises: readonly Promise<unknown>[], ms: number): Promise<void> {
+  if (promises.length === 0) return;
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)));
+  await Promise.race([Promise.allSettled(promises), late]);
+  clearTimeout(timer);
+}

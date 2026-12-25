@@ -1,0 +1,7 @@
+# As integ-plain, but a person who is away is taken off the field until back.
+id: integ-hide
+label: Integrity, hidden while away
+group: { size: 2, min: 1 }
+rounds: { durationSeconds: 10, countdownSeconds: 1 }
+oranges: { initial: 30 }
+disconnect: { avatarWhileAway: hide, showToOthers: true }

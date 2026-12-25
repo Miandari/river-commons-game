@@ -1,0 +1,3 @@
+# The defaults: the 2023 game plus the 2024 starvation rule (health 30, -1 a second, an orange resets it).
+id: starvation-2024
+label: 2023 game with the 2024 starvation rule

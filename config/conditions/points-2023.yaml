@@ -1,0 +1,5 @@
+# The 2023 game as it was: nobody can be knocked out and everyone plays the full 5 minutes.
+id: points-2023
+label: 2023 game (points only, no starvation)
+starvation:
+  enabled: false

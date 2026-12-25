@@ -1,0 +1,14 @@
+{
+  "name": "@river/e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "load": "tsx load/run.ts",
+    "smoke": "tsx smoke/run.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json && tsc -p a11y && tsc -p browsers && tsc -p net"
+  },
+  "devDependencies": { "@playwright/test": "^1.66.1", "@colyseus/sdk": "^0.18.10" }
+}

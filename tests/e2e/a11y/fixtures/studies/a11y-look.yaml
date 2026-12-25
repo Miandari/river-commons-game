@@ -1,0 +1,55 @@
+# For the accessibility and look suite: the a11y-long condition, every question type over two pages
+# before the game, and waits long enough to check each screen at every window size.
+id: a11y-look
+title: River commons (accessibility suite)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: LOOKDONE }
+    no_group:    { code: LOOKNOGROUP }
+    dropped:     { code: LOOKDROPPED }
+    failed_quiz: { code: LOOKQUIZ }
+    declined:    { code: LOOKDECLINED }
+conditions: { assign: fixed, list: [a11y-long] }
+device: { desktopOnly: true, minWidth: 900 }
+consent: content/consent-example.md
+pay: { base: "£1.00", bonusPerPoint: 0.01, currency: GBP, waitingNote: "You are paid for the time you wait." }
+
+questions:
+  pre:
+    - { id: age, type: number, text: "How old are you?", min: 18, max: 100, unit: years }
+    - id: gender
+      type: single
+      text: "What is your gender?"
+      choices: [Woman, Man, Non-binary, Prefer to self-describe, Prefer not to say]
+    - id: games
+      type: multi
+      text: "Which kinds of games do you play?"
+      help: "Think of the last year."
+      choices: [Board games, Card games, Video games, Sports]
+    - id: hours
+      type: slider
+      text: "About how many hours a week do you play games?"
+      min: 0
+      max: 40
+      unit: hours
+      labels: ["None", "40 or more"]
+      page: 2
+    - { id: about, type: text, long: true, text: "What do you enjoy in a game?", required: false, page: 2 }
+  post:
+    - id: easy
+      type: likert
+      text: "The game was easy to play."
+      scale: 7
+      labels: ["Strongly disagree", "Strongly agree"]
+      middle: Neither
+    - id: share
+      type: slider
+      text: "About how much of your time did you spend removing trash?"
+      unit: "%"
+      labels: ["None of it", "All of it"]
+    - { id: notes, type: text, text: "Any notes?", required: false }
+
+quiz: { auto: true, attempts: 2 }
+practice: { durationSeconds: 40 }
+waiting: { maxWaitSeconds: 900, readySeconds: 120, onShortfall: release }

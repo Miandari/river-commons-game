@@ -1,0 +1,23 @@
+# Two people straight into the waiting room (every step before it is off), a 30-second game, then
+# one question. For refreshes, closed tabs, takeovers and restarts.
+id: e2e-pair
+title: River commons (end-to-end, pair)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: PAIRDONE }
+    no_group:    { code: PAIRNOGROUP }
+    dropped:     { code: PAIRDROPPED }
+    failed_quiz: { code: PAIRQUIZ }
+    declined:    { code: PAIRDECLINED }
+conditions: { assign: fixed, list: [e2e-pair] }
+steps: { consent: false, pre: false, instructions: false, quiz: false, practice: false, post: true }
+pay: { base: "£1.00", bonusPerPoint: 0.01, currency: GBP, waitingNote: "You are paid for the time you wait." }
+questions:
+  post:
+    - id: easy
+      type: likert
+      text: "The game was easy to play."
+      scale: 5
+      labels: ["Strongly disagree", "Strongly agree"]
+waiting: { maxWaitSeconds: 240, readySeconds: 15, onShortfall: release }

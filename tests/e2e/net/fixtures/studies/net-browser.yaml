@@ -1,0 +1,24 @@
+# For the browser network measurements (tests/e2e/net): Prolific, every step before the game off,
+# so two browsers go straight to the waiting room and play net-60; one question after.
+id: net-browser
+title: River commons (network test)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: NETDONE }
+    no_group:    { code: NETNOGROUP }
+    dropped:     { code: NETDROPPED }
+    failed_quiz: { code: NETQUIZ }
+    declined:    { code: NETDECLINED }
+conditions: { assign: fixed, list: [net-60] }
+device: { desktopOnly: true, minWidth: 900 }
+consent: content/consent-example.md
+pay: { base: "£1.00", bonusPerPoint: 0.01, currency: GBP, waitingNote: "You are paid for the time you wait." }
+steps: { consent: false, pre: false, instructions: false, quiz: false, practice: false, post: true }
+questions:
+  pre: []
+  post:
+    - { id: notes, type: text, text: "Any notes?", required: false }
+quiz: { auto: true, attempts: 2 }
+practice: { durationSeconds: 10 }
+waiting: { maxWaitSeconds: 120, readySeconds: 15, onShortfall: release }

@@ -1,0 +1,8 @@
+# End-to-end tests of running out of health with whenOut: leave: one seat, health 3, and no orange
+# grows during the 20-second game, so the player is out three seconds into play.
+id: e2e-starve
+label: One seat, out of health after 3 seconds, for end-to-end tests
+group: { size: 1, min: 1 }
+rounds: { durationSeconds: 20, countdownSeconds: 1 }
+oranges: { interval: { min: 60, max: 60 } }
+starvation: { startHealth: 3, maxHealth: 3, whenOut: leave }

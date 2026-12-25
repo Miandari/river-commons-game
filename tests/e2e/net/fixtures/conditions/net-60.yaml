@@ -1,0 +1,8 @@
+# For the browser network measurements (tests/e2e/net): the test-short game, but a minute long and
+# without starvation, so both players move for the whole minute and a run has enough frames,
+# presses and cuts to measure.
+id: net-60
+label: One-minute two-player game for network tests
+group: { size: 2, min: 1 }
+rounds: { durationSeconds: 60, countdownSeconds: 2 }
+starvation: { enabled: false }

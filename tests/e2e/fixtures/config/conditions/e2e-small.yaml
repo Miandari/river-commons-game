@@ -1,0 +1,5 @@
+# End-to-end tests of start_smaller: four seats, at least two people, an 8-second game.
+id: e2e-small
+label: Four seats or at least two, 8-second game, for end-to-end tests
+group: { size: 4, min: 2 }
+rounds: { durationSeconds: 8, countdownSeconds: 1 }

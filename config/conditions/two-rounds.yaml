@@ -1,0 +1,4 @@
+# Two rounds of 2.5 minutes with a 15-second break. Scores carry over; per-round scores are recorded.
+id: two-rounds
+label: Starvation, two rounds of 150 seconds
+rounds: { count: 2, durationSeconds: 150, countdownSeconds: 5, breakSeconds: 15, carryScores: true }

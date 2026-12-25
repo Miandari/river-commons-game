@@ -1,0 +1,7 @@
+# Two people, a 60-second game: long enough to stop the server in the middle of it.
+id: integ-crash
+label: Integrity, a game the server is killed in
+group: { size: 2, min: 1 }
+rounds: { durationSeconds: 60, countdownSeconds: 1 }
+trash: { interval: { min: 0.5, max: 0.5 } }
+oranges: { initial: 30 }

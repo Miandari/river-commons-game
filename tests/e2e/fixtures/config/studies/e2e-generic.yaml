@@ -1,0 +1,15 @@
+# Another recruitment site: the id arrives as ?pid=, and everyone goes back with the id and outcome.
+id: e2e-generic
+title: River commons (end-to-end, panel)
+platform:
+  kind: generic
+  idParam: pid
+  redirect: "https://panel.e2e.test/finish?pid={id}&outcome={outcome}"
+  name: Test panel
+conditions: { assign: fixed, list: [e2e-solo] }
+steps: { consent: false, pre: false, instructions: false, quiz: false, practice: false, post: true }
+pay: { base: "£1.00", waitingNote: "You are paid for the time you wait." }
+questions:
+  post:
+    - { id: notes, type: text, text: "Any notes?", required: false }
+waiting: { maxWaitSeconds: 60, readySeconds: 10, onShortfall: release }

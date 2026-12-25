@@ -1,0 +1,866 @@
+/* The researcher pages: the same type, colours and pills as the flow screens, laid out wider and
+   denser for looking things up. Colours come from tokens.css only. The accent marks what needs a
+   look (a bar, a dot); text stays in --text, since the accent is too light for small words. */
+
+.admin {
+  min-height: 100dvh;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.admin-width {
+  width: 100%;
+  max-width: 1680px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+@media (min-width: 720px) {
+  .admin-width {
+    padding-inline: 32px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .admin-width {
+    padding-inline: 48px;
+  }
+}
+
+.admin-skip {
+  position: absolute;
+  left: 12px;
+  top: -100px;
+  z-index: 10;
+  padding: 8px 16px;
+  border-radius: var(--pill);
+  background: var(--text);
+  color: var(--bg);
+  text-decoration: none;
+}
+
+.admin-skip:focus {
+  top: 12px;
+}
+
+/* ---------------------------------------------------------------- the bar across the top */
+
+.admin-bar {
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  padding-block: var(--space-4);
+}
+
+.admin-brand {
+  font: 600 21px/1.2 var(--font-head);
+  text-decoration: none;
+}
+
+.admin-brand span {
+  margin-left: 6px;
+  color: var(--quiet);
+  font: 400 16px/1 var(--font-body);
+}
+
+.admin-places {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0 0 0 -14px;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-places a {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: var(--pill);
+  color: var(--quiet);
+  text-decoration: none;
+}
+
+.admin-places a:hover {
+  color: var(--text);
+}
+
+.admin-places a[aria-current='page'] {
+  background: var(--soft);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.admin-signout {
+  margin-left: auto;
+  min-height: 0;
+  padding: 6px 0;
+  color: var(--quiet);
+}
+
+.admin-signout:hover {
+  color: var(--text);
+}
+
+/* On a phone the places get their own line under the name. */
+@media (max-width: 560px) {
+  .admin-bar-row nav {
+    order: 3;
+    flex: 1 0 100%;
+  }
+
+  .admin-places {
+    margin-left: -14px;
+  }
+}
+
+/* ---------------------------------------------------------------- page top */
+
+.admin-main {
+  padding-block: var(--space-6) var(--space-8);
+}
+
+.admin-main:focus {
+  outline: none;
+}
+
+.admin-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+  margin-bottom: var(--space-5);
+}
+
+.admin-page-head h1 {
+  font-size: clamp(28px, 1.2vw + 22px, 38px);
+  overflow-wrap: anywhere;
+}
+
+.admin-page-sub {
+  margin-top: var(--space-2);
+  color: var(--quiet);
+  font-size: 17px;
+}
+
+.admin-page-aside {
+  padding-bottom: 4px;
+}
+
+.admin-fresh {
+  color: var(--quiet);
+}
+
+.admin-fresh .link-button {
+  min-height: 0;
+  padding: 0;
+}
+
+.admin-fresh--problem {
+  max-width: 40rem;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--accent);
+  color: var(--text);
+}
+
+.admin-text {
+  max-width: 44rem;
+}
+
+.admin-empty,
+.admin-note,
+.admin-quiet,
+.admin-tally-none {
+  color: var(--quiet);
+}
+
+.admin-note {
+  margin-top: var(--space-3);
+}
+
+/* Something about a person that needs a look (away, a device problem): heavier, not coloured. */
+.admin-warn {
+  font-weight: 600;
+}
+
+.admin-id {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- sections */
+
+.admin-section {
+  margin-top: var(--space-7);
+}
+
+.admin-section > h2 {
+  margin-bottom: var(--space-4);
+  font-size: 24px;
+}
+
+.admin-subhead {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: 19px;
+}
+
+/* What needs a look: each line marked with the accent at its left. */
+.admin-look ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-look li {
+  max-width: 60rem;
+  padding: 2px 0 2px var(--space-3);
+  border-left: 2px solid var(--accent);
+}
+
+.admin-look-none {
+  color: var(--quiet);
+}
+
+/* The games running and the people waiting, side by side when there is room: a queue's table (five
+   columns) needs about 43rem. */
+.admin-now {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 43rem), 1fr));
+  gap: 0 var(--space-7);
+}
+
+/* ---------------------------------------------------------------- cards: one live game, one queue */
+
+.admin-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-card {
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.admin-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+}
+
+.admin-card-title {
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.admin-card-state {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-card-line {
+  margin-top: var(--space-1);
+  color: var(--quiet);
+}
+
+.admin-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-3);
+  color: var(--quiet);
+}
+
+.admin-card-foot a {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.admin-card .admin-table-frame {
+  margin-top: var(--space-3);
+}
+
+/* ---------------------------------------------------------------- players as small labels */
+
+.admin-seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-seat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.admin-seat-letter {
+  font-weight: 600;
+}
+
+.admin-seat-note {
+  color: var(--quiet);
+}
+
+.admin-seat--away .admin-seat-note {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- tables */
+
+.admin-table-frame {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 2px;
+}
+
+.admin-table-frame[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-table th {
+  padding: 0 var(--space-5) var(--space-2) 0;
+  border-bottom: 1px solid var(--mid);
+  color: var(--quiet);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.admin-table td {
+  padding: 10px var(--space-5) 10px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.admin-table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.admin-table tbody tr:hover {
+  background: var(--soft);
+  background: color-mix(in srgb, var(--soft) 60%, transparent);
+}
+
+.admin-table .admin-num {
+  text-align: right;
+}
+
+.admin-table--inner th {
+  padding-top: 0;
+}
+
+.admin-table--inner td {
+  padding-block: 6px;
+}
+
+.admin-table td.admin-wrap {
+  min-width: 9rem;
+  white-space: normal;
+}
+
+.admin-table td.admin-detail {
+  min-width: 16rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- studies */
+
+.admin-studies {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-study {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--text);
+}
+
+.admin-study + .admin-study {
+  margin-top: var(--space-7);
+}
+
+.admin-study-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+}
+
+.admin-study-head h3 {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+
+.admin-study-about {
+  margin-top: var(--space-1);
+  color: var(--quiet);
+}
+
+.admin-pause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-4);
+  max-width: 34rem;
+}
+
+.admin-pause .problem {
+  flex: 1 0 100%;
+}
+
+@media (max-width: 720px) {
+  .admin-pause {
+    justify-content: flex-start;
+  }
+}
+
+.admin-pause-state--paused {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--accent);
+  font-weight: 600;
+}
+
+.admin-study-part {
+  margin-top: var(--space-5);
+}
+
+.admin-study-part > h4 {
+  margin: 0 0 var(--space-3);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.admin-study-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0 var(--space-6);
+}
+
+/* Ended, games and export side by side: the outcomes get the most room. */
+@media (min-width: 1180px) {
+  .admin-study-columns {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr) minmax(0, 1.2fr);
+  }
+}
+
+.admin-tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-tally b {
+  font-weight: 600;
+}
+
+.admin-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.admin-export-status {
+  margin-top: var(--space-2);
+  color: var(--quiet);
+}
+
+.admin-export-status .link-button {
+  min-height: 0;
+  padding: 0;
+  color: var(--text);
+}
+
+/* Where the sessions are: hollow dots on a thin line, one per step, filled where someone is. */
+.admin-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-steps::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  right: calc(12.5% - 6px);
+  height: 1px;
+  background: var(--mid);
+}
+
+.admin-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.admin-step-dot {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--text);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.admin-step--here .admin-step-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.admin-step-words {
+  display: flex;
+  flex-direction: column;
+  padding-right: var(--space-2);
+}
+
+a.admin-step-words {
+  text-decoration: none;
+}
+
+a.admin-step-words:hover .admin-step-name {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.admin-step-count {
+  font: 600 24px/1.2 var(--font-head);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-step:not(.admin-step--here) .admin-step-count {
+  color: var(--quiet);
+}
+
+.admin-step-name {
+  color: var(--quiet);
+}
+
+.admin-step--here .admin-step-name {
+  color: var(--text);
+}
+
+/* Too narrow for eight in a row: the line runs down the side instead. */
+@media (max-width: 760px) {
+  .admin-steps {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+
+  .admin-steps::before {
+    top: 8px;
+    bottom: 8px;
+    left: 5px;
+    right: auto;
+    width: 1px;
+    height: auto;
+  }
+
+  .admin-step {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .admin-step-words {
+    flex-direction: row-reverse;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+
+  .admin-step-count {
+    font-size: 19px;
+  }
+}
+
+/* ---------------------------------------------------------------- facts */
+
+.admin-facts {
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.admin-facts > div {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-5);
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-facts dt {
+  color: var(--quiet);
+}
+
+.admin-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .admin-facts > div {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-json {
+  margin-top: var(--space-4);
+}
+
+.admin-json summary {
+  width: fit-content;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.admin-json pre {
+  max-height: 32rem;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-4);
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--soft);
+  font: 400 16px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre;
+}
+
+.admin-json--cell {
+  margin-top: 0;
+}
+
+.admin-json--cell pre {
+  max-width: 40rem;
+  max-height: 20rem;
+}
+
+/* ---------------------------------------------------------------- filters and pages */
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.admin-filter {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.admin-filter > span {
+  color: var(--quiet);
+}
+
+.admin-filter :is(select, input) {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid var(--mid);
+  border-radius: var(--pill);
+  background-color: var(--paper);
+}
+
+.admin-filter select {
+  min-width: 11rem;
+  padding-right: 40px;
+  appearance: none;
+  /* A small chevron drawn in the text colour, so it follows light and dark. */
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 22px) 52%,
+    calc(100% - 17px) 52%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+.admin-filter input {
+  width: 14rem;
+}
+
+.admin-filter :is(select, input):hover {
+  border-color: var(--text);
+}
+
+.admin-filters-clear {
+  min-height: 44px;
+}
+
+.admin-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  margin-top: var(--space-4);
+  color: var(--quiet);
+}
+
+.admin-pager-buttons {
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* ---------------------------------------------------------------- watching a game */
+
+.admin-watch {
+  margin-bottom: var(--space-6);
+}
+
+.admin-watch-grid {
+  display: grid;
+  gap: var(--space-5) var(--space-6);
+}
+
+@media (min-width: 1100px) {
+  .admin-watch-grid {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    align-items: start;
+  }
+}
+
+.admin-watch-box {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  aspect-ratio: 2 / 1;
+  padding: var(--space-5);
+  border-radius: 16px;
+  background: var(--soft);
+  text-align: center;
+}
+
+.admin-watch-side h3 {
+  margin-bottom: var(--space-2);
+  font-size: 20px;
+}
+
+.admin-now-seats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.admin-now-seats li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-now-seat-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-now-seat-state {
+  font-weight: 600;
+}
+
+/* Under the field while a short drop is being brought back: the field holds its last picture. */
+.admin-watch-dropped {
+  margin-top: var(--space-3);
+  font-weight: 600;
+}
+
+.admin-watch-tick {
+  margin-top: var(--space-3);
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- signing in */
+
+.admin-signin {
+  display: grid;
+  padding: var(--space-8) 20px;
+}
+
+.admin-signin-column {
+  width: 100%;
+  max-width: 30rem;
+  margin: auto;
+}
+
+.admin-signin h1 {
+  font-size: clamp(30px, 1.6vw + 24px, 38px);
+}
+
+.admin-signin-lead {
+  margin-top: var(--space-4);
+  font-size: 18px;
+}
+
+.admin-signin-form {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.admin-signin-form label {
+  font-weight: 500;
+}
+
+.admin-signin-form input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 1px solid var(--mid);
+  border-radius: var(--pill);
+  background: var(--paper);
+}
+
+.admin-signin-form input:hover {
+  border-color: var(--text);
+}
+
+.admin-signin-form > div {
+  margin-top: var(--space-2);
+}
+
+.admin-signin-note {
+  margin-top: var(--space-6);
+  color: var(--quiet);
+}

@@ -1,0 +1,16 @@
+# fill_bots with a leader on seat 3: after a 5-second wait, computer players take the empty seats
+# and the one person must be on the leader's seat.
+id: e2e-bots
+title: River commons (end-to-end, computer players)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: BOTSDONE }
+    no_group:    { code: BOTSNOGROUP }
+    dropped:     { code: BOTSDROPPED }
+    failed_quiz: { code: BOTSQUIZ }
+    declined:    { code: BOTSDECLINED }
+conditions: { assign: fixed, list: [e2e-leader] }
+steps: { consent: false, pre: false, instructions: false, quiz: false, practice: false, post: false }
+pay: { base: "£1.00", waitingNote: "You are paid for the time you wait." }
+waiting: { maxWaitSeconds: 5, readySeconds: 10, onShortfall: fill_bots }

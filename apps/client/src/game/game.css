@@ -1,0 +1,367 @@
+/* The game, practice and field screens. Colours and type come from styles/tokens.css. */
+
+.rc-game {
+  position: fixed;
+  inset: 0;
+  /* A short window (or a zoomed-in page) can still reach everything. */
+  overflow: auto;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.rc-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-4) var(--space-6) var(--space-3);
+  min-height: 64px;
+}
+
+.rc-hud-group {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: var(--space-5);
+}
+
+/* The others' numbers: beside the rest when each has one number (their chips wrap if space runs
+   out), on a row of their own when each has several, so the end controls never wrap. */
+.rc-hud-others {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.rc-hud-others-row {
+  order: 1;
+  flex-basis: 100%;
+}
+
+.rc-hud-end {
+  margin-left: auto;
+  align-self: center;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.rc-stat {
+  display: grid;
+  gap: 2px;
+}
+
+.rc-stat-label {
+  color: var(--quiet);
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.rc-stat-value {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.rc-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rc-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--pill);
+  font-size: 17px;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rc-letter {
+  font-weight: 600;
+}
+
+.rc-chip-note {
+  color: var(--quiet);
+}
+
+.rc-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--quiet);
+}
+
+.rc-key kbd {
+  font: 600 16px/1 var(--font-body);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: var(--bg);
+}
+
+.rc-key-ready kbd {
+  border-color: var(--text);
+}
+
+.rc-stage {
+  min-height: 0;
+  padding: var(--space-2) var(--space-5) var(--space-5);
+}
+
+/* Over the field itself (FieldCanvas's children). */
+.rc-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+/* The card stays inside the field: on a short field (a short window, a zoomed-in page) it scrolls
+   within itself, so its button can always be reached and nothing below the field is covered. */
+.rc-card {
+  pointer-events: auto;
+  box-sizing: border-box;
+  max-width: 30rem;
+  max-height: calc(100% - 2 * var(--space-4));
+  overflow-y: auto;
+  margin: var(--space-4);
+  padding: var(--space-6) var(--space-7);
+  border-radius: var(--radius);
+  /* Opaque: the oranges and labels under a see-through card showed through its words. */
+  background: var(--paper);
+  box-shadow: 0 10px 40px rgba(20, 20, 30, 0.18);
+  text-align: center;
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+}
+
+.rc-card h2 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.rc-card p {
+  margin: 0;
+  color: var(--quiet);
+}
+
+/* The countdown: one line at the field's top edge, where the quiet line sits during play. */
+/* Centred with auto margins, not left 50% and a shift: that leaves an absolute box only half the
+   field to grow in, and on a narrow field the words broke into a thin column. */
+.rc-countdown {
+  pointer-events: none;
+  position: absolute;
+  top: var(--space-4);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
+  box-sizing: border-box;
+  max-width: calc(100% - 2 * var(--space-4));
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 6px 22px;
+  border-radius: var(--pill);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 24px rgba(20, 20, 30, 0.16);
+  color: var(--text);
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.rc-count {
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 30px;
+  line-height: 1.1;
+  min-width: 1ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.rc-countdown-hint {
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--line);
+  color: var(--quiet);
+}
+
+.rc-veil {
+  pointer-events: auto;
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: var(--radius);
+  /* Without color-mix() (Safari before 16.2): a neutral veil that reads in both themes. */
+  background: rgb(128 128 136 / 0.4);
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.rc-veil span {
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--pill);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-weight: 500;
+}
+
+.rc-veil:focus-visible span,
+.rc-button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.rc-button {
+  font: 500 16px/1.5 var(--font-body);
+  border-radius: var(--pill);
+  padding: 8px 24px;
+  cursor: pointer;
+  border: 1px solid var(--mid);
+  background: var(--paper);
+  color: var(--text);
+}
+
+.rc-button:hover {
+  border-color: var(--text);
+}
+
+/* The dark pill of the flow screens' main action; the accent fill is kept for Start on the ready check. */
+.rc-button-filled {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+}
+
+.rc-button-filled:hover {
+  border-color: var(--text);
+  background: var(--text);
+  background: color-mix(in srgb, var(--text) 85%, var(--bg));
+}
+
+.rc-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* A quiet line inside the field, near its top edge. */
+.rc-banner {
+  pointer-events: none;
+  position: absolute;
+  top: var(--space-5);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
+  box-sizing: border-box;
+  max-width: calc(100% - 2 * var(--space-4));
+  padding: 6px 18px;
+  /* A pill on one line; a long line on a narrow field wraps into a rounded box. */
+  border-radius: 20px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 16px;
+  text-align: center;
+}
+
+.rc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 0 var(--space-6) var(--space-4);
+  color: var(--quiet);
+  font-size: 16px;
+}
+
+.rc-results {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+.rc-results .rc-chip {
+  justify-content: space-between;
+  min-width: 12rem;
+}
+
+.rc-results-caption {
+  margin: 0;
+  font-size: 16px;
+}
+
+.rc-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Small windows (a laptop at 200% zoom is 640 x 400 CSS pixels): the HUD takes most of the height
+   and the field is too short for a card, so cards are centred in the window instead, over the HUD
+   too, and tighter. Only a card taller than the window itself scrolls within itself. */
+@media (max-height: 560px), (max-width: 760px) {
+  .rc-overlay {
+    position: fixed;
+    z-index: 1;
+  }
+
+  .rc-card {
+    margin: var(--space-2);
+    max-height: calc(100vh - 2 * var(--space-2));
+    padding: var(--space-4) var(--space-5);
+    gap: var(--space-2);
+  }
+
+  .rc-card h2 {
+    font-size: 22px;
+  }
+
+  /* On a field this small the keys' reminder would cover most of it (the instructions and the
+     practice round taught them): the countdown alone. */
+  .rc-countdown {
+    top: var(--space-2);
+    padding: 2px 16px;
+  }
+
+  .rc-countdown-hint {
+    display: none;
+  }
+
+  .rc-results {
+    margin: 0;
+    gap: 4px;
+  }
+}

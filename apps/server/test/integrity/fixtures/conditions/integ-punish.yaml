@@ -1,0 +1,15 @@
+# Punishment on, players start two units apart: presses land, cost points and health, and freeze.
+id: integ-punish
+label: Integrity, punishment
+map: integ-close
+group: { size: 2, min: 2 }
+rounds: { durationSeconds: 10, countdownSeconds: 1 }
+oranges: { initial: 40 }
+punishment:
+  enabled: true
+  who: everyone
+  range: 3
+  cost: { points: 1, health: 1 }
+  effect: { points: 2, health: 2, freezeSeconds: 1 }
+  cooldownSeconds: 1
+  reveal: everyone

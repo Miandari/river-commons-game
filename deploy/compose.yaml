@@ -1,0 +1,78 @@
+# The game on one machine: the game server, and Caddy in front of it for HTTPS (docs/DEPLOY.md).
+# Run from this folder; the settings come from deploy/.env (copy .env.example).
+#
+#   docker compose up -d --build    start, or update to the code in this checkout
+#   docker compose ps               app should say "healthy", caddy "running"
+#   docker compose logs -f app      the server's log
+#
+# Stopping or recreating the app container sends SIGTERM: the server turns new participants away
+# and lets running games finish for up to DRAIN_SECONDS before it exits.
+name: river
+
+x-logging: &logging
+  # Each container's log is kept in files of at most 10 MB, the newest 5.
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  app:
+    build:
+      context: ..
+    image: river-game
+    restart: unless-stopped
+    # A small init process runs node, passes SIGTERM on to it and reaps any child processes.
+    init: true
+    # How long `docker compose stop` (and an update) waits before it kills the server: the drain
+    # (DRAIN_SECONDS), then flushing, the uploads that are due (up to 30 s) and closing the
+    # database. Keep it at least DRAIN_SECONDS + 60 s.
+    stop_grace_period: ${STOP_GRACE_PERIOD:-450s}
+    # A memory limit, so that a server that grows too large is restarted on its own, and the
+    # machine, Caddy and the SSH session stay up. Node's heap is kept to about 75% of it, so Node
+    # stops first and says why in the log. The load test's 50 games used about 150 MB.
+    mem_limit: ${APP_MEMORY_MB:-1024}m
+    environment:
+      NODE_OPTIONS: --max-old-space-size=${APP_HEAP_MB:-768}
+      PUBLIC_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in deploy/.env}
+      GCS_BUCKET: ${GCS_BUCKET:-}
+      GCS_PREFIX: ${GCS_PREFIX:-}
+      BACKUP_MINUTES: ${BACKUP_MINUTES:-30}
+      DRAIN_SECONDS: ${DRAIN_SECONDS:-360}
+      API_RATE_PER_MINUTE: ${API_RATE_PER_MINUTE:-600}
+    volumes:
+      # The database, the archive and the backups. Docker keeps the volume when containers are
+      # removed or recreated; only `docker compose down -v` or `docker volume rm` deletes it.
+      - data:/data
+      # The study files of this checkout, read-only: edit them here and restart to load them.
+      - ../config:/app/config:ro
+    # Port 2567 is reachable only from Caddy, on this project's own network.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and keys. Keep this volume: getting new certificates too often hits the
+      # certificate authority's limits.
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

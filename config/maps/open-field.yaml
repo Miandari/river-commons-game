@@ -1,0 +1,11 @@
+# The 2023 field: 56 columns by 29 rows. Orchard at the bottom, a strip of bank, river at the top.
+id: open-field
+name: Open field
+bounds: { xMin: -27.45, xMax: 28.45, yMin: -14.45, yMax: 14.45 }   # where player centres may go (as in the 2023 data)
+cells:  { xMin: -27, xMax: 28, yMin: -14, yMax: 14 }               # the drawn grid
+orchards:
+  - { id: orchard, xMin: -27, xMax: 28, yMin: -14, yMax: 2 }        # rows -14..2 (17)
+rivers:
+  - { id: river,   xMin: -27, xMax: 28, yMin: 6,   yMax: 14 }       # rows 6..14 (9); the bank is rows 3..5
+walls: []
+starts: { mode: random, in: orchards }

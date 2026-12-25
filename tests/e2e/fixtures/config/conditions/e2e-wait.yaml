@@ -1,0 +1,5 @@
+# End-to-end tests of the waiting room: two seats, a short game.
+id: e2e-wait
+label: Two seats, 10-second game, for end-to-end tests of waiting
+group: { size: 2, min: 2 }
+rounds: { durationSeconds: 10, countdownSeconds: 1 }

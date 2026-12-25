@@ -1,0 +1,25 @@
+# What `docker build` leaves out of the build context. The Dockerfile copies only the folders it
+# needs; this keeps the context small and keeps secrets and data out of it.
+
+# Installed packages and build output: the image installs and builds its own.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+
+# Data, secrets and local settings.
+data
+**/*.sqlite
+**/*.sqlite-*
+.env
+.env.*
+**/.env
+**/.env.*
+.claude
+
+# Test output, version control, editors.
+**/test-results
+**/playwright-report
+coverage
+.git
+.DS_Store
+reference/river_sim

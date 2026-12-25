@@ -1,0 +1,25 @@
+# For the data-integrity browser runs: the whole Prolific flow with the integ-four condition.
+id: b-four
+title: River commons (integrity)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: BDONE }
+    no_group:    { code: BNOGROUP }
+    dropped:     { code: BDROPPED }
+    failed_quiz: { code: BQUIZ }
+    declined:    { code: BDECLINED }
+conditions: { assign: fixed, list: [integ-four] }
+device: { desktopOnly: true, minWidth: 900 }
+consent: content/consent-example.md
+pay: { base: "£1.00", bonusPerPoint: 0.01, currency: GBP, waitingNote: "You are paid for the time you wait." }
+questions:
+  pre:
+    - { id: ready, type: single, text: "Are you ready to start?", choices: [Yes, Not yet] }
+  post:
+    - { id: easy, type: likert, text: "The game was easy to play.", scale: 5, labels: ["Strongly disagree", "Strongly agree"], middle: Neither }
+    - { id: notes, type: text, text: "Any notes?", required: false }
+quiz: { auto: true, attempts: 2 }
+practice: { durationSeconds: 10 }
+waiting: { maxWaitSeconds: 60, readySeconds: 10, onShortfall: release }
+

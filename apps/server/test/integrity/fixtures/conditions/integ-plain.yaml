@@ -1,0 +1,7 @@
+# Two people, an 8-second game with starvation on (nobody runs out that fast), trash twice a second.
+id: integ-plain
+label: Integrity, plain
+group: { size: 2, min: 1 }
+rounds: { durationSeconds: 8, countdownSeconds: 1 }
+trash: { interval: { min: 0.5, max: 0.5 } }
+oranges: { initial: 30 }

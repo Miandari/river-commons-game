@@ -1,0 +1,6 @@
+# Two seats; with the fill_bots studies one person plays with a computer player the queue adds.
+id: integ-fill
+label: Integrity, a computer player fills a seat
+group: { size: 2, min: 1 }
+rounds: { durationSeconds: 10, countdownSeconds: 1 }
+oranges: { initial: 20 }

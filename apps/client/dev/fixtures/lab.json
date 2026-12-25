@@ -1,0 +1,2826 @@
+{
+ "studyId": "lab",
+ "platform": "lab",
+ "conditions": {
+  "starvation-2024": {
+   "studyId": "lab",
+   "platform": {
+    "kind": "lab",
+    "name": null,
+    "idSource": "typed",
+    "idParams": [
+     "participant"
+    ],
+    "idLabel": "Participant ID"
+   },
+   "steps": [
+    "consent",
+    "pre",
+    "instructions",
+    "quiz",
+    "practice",
+    "waiting",
+    "game",
+    "post",
+    "done"
+   ],
+   "consent": "<!--\n  PLACEHOLDER. This is not a real consent text. Before the study runs with participants, replace it\n  with the text your ethics board approved: write a new file in config/content/ and point the study's\n  `consent:` field at it. While a study uses a file that contains the word PLACEHOLDER,\n  `npm run validate` warns about it.\n-->\n\n# Consent to take part\n\n**This is placeholder text for development and testing. It has not been approved by an ethics board.**\n\n## What the study is about\n\nThis study is about how people make decisions in a short online game.\n\n## What you will do\n\n- Read short instructions and answer a few questions about the rules.\n- Practise the controls on your own for about a minute.\n- Wait for other players to join, then play one game of about five minutes.\n- Answer a few short questions.\n\n## Your data\n\n[Describe what is recorded, how it is stored, who can see it and for how long.]\n\n## Taking part is your choice\n\n[Describe how to stop at any time and what happens then, including payment or credit.]\n\n## Contact\n\n[Name, role and contact details of the researcher and of the ethics board.]\n",
+   "questions": {
+    "pre": [
+     {
+      "id": "age",
+      "text": "How old are you?",
+      "required": true,
+      "page": 1,
+      "type": "number",
+      "min": 16,
+      "max": 100,
+      "integer": true,
+      "unit": "years"
+     },
+     {
+      "id": "gender",
+      "text": "What is your gender?",
+      "required": true,
+      "page": 1,
+      "type": "single",
+      "choices": [
+       {
+        "value": "woman",
+        "label": "Woman"
+       },
+       {
+        "value": "man",
+        "label": "Man"
+       },
+       {
+        "value": "non_binary",
+        "label": "Non-binary"
+       },
+       {
+        "value": "prefer_to_self_describe",
+        "label": "Prefer to self-describe"
+       },
+       {
+        "value": "prefer_not_to_say",
+        "label": "Prefer not to say"
+       }
+      ]
+     },
+     {
+      "id": "gender_self",
+      "text": "If you prefer to self-describe, you can do so here.",
+      "required": false,
+      "page": 1,
+      "type": "text",
+      "long": false
+     }
+    ],
+    "post": [
+     {
+      "id": "decided",
+      "text": "How did you decide what to do in the game?",
+      "required": true,
+      "page": 1,
+      "type": "text",
+      "long": true
+     },
+     {
+      "id": "others_rely",
+      "text": "I could rely on the other players.",
+      "required": true,
+      "page": 1,
+      "type": "likert",
+      "scale": 7,
+      "labels": [
+       "Strongly disagree",
+       "Strongly agree"
+      ]
+     },
+     {
+      "id": "comments",
+      "text": "Is there anything else you would like to tell us?",
+      "required": false,
+      "page": 1,
+      "type": "text",
+      "long": true
+     }
+    ]
+   },
+   "instructions": [
+    {
+     "id": "field",
+     "title": "The field",
+     "body": [
+      "The field has an orchard at the bottom and a river at the top, with a strip of bank in between.",
+      "Oranges grow in the orchard. Trash appears in the river.",
+      "Each game has 3 to 4 players, including you."
+     ]
+    },
+    {
+     "id": "moving",
+     "title": "Moving",
+     "body": [
+      "Use the arrow keys or the W, A, S and D keys to choose a direction.",
+      "Your character keeps moving that way until it reaches an edge or you press another key.",
+      "If you choose a direction that is blocked, your character turns as soon as the way is free."
+     ],
+     "demo": {
+      "id": "moving",
+      "shows": "turns",
+      "map": {
+       "id": "demo-moving",
+       "name": "Demo",
+       "bounds": {
+        "xMin": -6.45,
+        "xMax": 6.45,
+        "yMin": -4.45,
+        "yMax": 4.45
+       },
+       "cells": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": -4,
+        "yMax": 4
+       },
+       "orchards": [
+        {
+         "id": "orchard",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": -4,
+         "yMax": -1
+        }
+       ],
+       "rivers": [
+        {
+         "id": "river",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": 2,
+         "yMax": 4
+        }
+       ],
+       "walls": [],
+       "starts": {
+        "mode": "fixed",
+        "points": [
+         [
+          -4.5,
+          -2.5
+         ]
+        ]
+       }
+      },
+      "settings": {
+       "id": "demo-moving",
+       "label": "",
+       "map": "demo-moving",
+       "group": {
+        "size": 1,
+        "min": 1
+       },
+       "rounds": {
+        "count": 1,
+        "durationSeconds": 600,
+        "countdownSeconds": 0,
+        "breakSeconds": 0
+       },
+       "trash": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "oranges": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "starvation": {
+        "enabled": false
+       },
+       "punishment": {
+        "enabled": false,
+        "cost": {
+         "points": 0,
+         "health": 0
+        },
+        "effect": {
+         "points": 0,
+         "health": 0
+        }
+       },
+       "bots": {
+        "seats": []
+       },
+       "seed": null
+      },
+      "seats": [
+       {
+        "seat": 1,
+        "connected": true
+       }
+      ],
+      "you": 1,
+      "seed": 1,
+      "timeline": [
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 12
+       },
+       {
+        "seat": 1,
+        "key": "up",
+        "tick": 63
+       },
+       {
+        "seat": 1,
+        "key": "left",
+        "tick": 75
+       },
+       {
+        "seat": 1,
+        "key": "down",
+        "tick": 91
+       }
+      ],
+      "loopTicks": 129
+     }
+    },
+    {
+     "id": "oranges",
+     "title": "Oranges",
+     "body": [
+      "Walk into an orange to eat it.",
+      "Each orange you eat gives you +1 point.",
+      "An orange stays where it is until someone eats it."
+     ],
+     "demo": {
+      "id": "eating",
+      "shows": "eat",
+      "map": {
+       "id": "demo-eating",
+       "name": "Demo",
+       "bounds": {
+        "xMin": -6.45,
+        "xMax": 6.45,
+        "yMin": -4.45,
+        "yMax": 4.45
+       },
+       "cells": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": -4,
+        "yMax": 4
+       },
+       "orchards": [
+        {
+         "id": "orchard",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": -4,
+         "yMax": -1
+        }
+       ],
+       "rivers": [
+        {
+         "id": "river",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": 2,
+         "yMax": 4
+        }
+       ],
+       "walls": [],
+       "starts": {
+        "mode": "fixed",
+        "points": [
+         [
+          -5,
+          -2.5
+         ]
+        ]
+       }
+      },
+      "settings": {
+       "id": "demo-eating",
+       "label": "",
+       "map": "demo-eating",
+       "group": {
+        "size": 1,
+        "min": 1
+       },
+       "rounds": {
+        "count": 1,
+        "durationSeconds": 600,
+        "countdownSeconds": 0,
+        "breakSeconds": 0
+       },
+       "trash": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "oranges": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 1
+       },
+       "starvation": {
+        "enabled": false
+       },
+       "punishment": {
+        "enabled": false,
+        "cost": {
+         "points": 0,
+         "health": 0
+        },
+        "effect": {
+         "points": 0,
+         "health": 0
+        }
+       },
+       "bots": {
+        "seats": []
+       },
+       "seed": null
+      },
+      "seats": [
+       {
+        "seat": 1,
+        "connected": true
+       }
+      ],
+      "you": 1,
+      "seed": 1,
+      "timeline": [
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 12
+       },
+       {
+        "seat": 1,
+        "key": "down",
+        "tick": 29
+       },
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 30
+       }
+      ],
+      "loopTicks": 61
+     }
+    },
+    {
+     "id": "trash",
+     "title": "Trash",
+     "body": [
+      "A new piece of trash appears in the river every 1 to 2 seconds.",
+      "Walk into a piece of trash to remove it.",
+      "Removing a piece of trash gives no points.",
+      "Trash stays where it is until someone removes it."
+     ],
+     "demo": {
+      "id": "cleaning",
+      "shows": "clean",
+      "map": {
+       "id": "demo-cleaning",
+       "name": "Demo",
+       "bounds": {
+        "xMin": -6.45,
+        "xMax": 6.45,
+        "yMin": -4.45,
+        "yMax": 4.45
+       },
+       "cells": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": -4,
+        "yMax": 4
+       },
+       "orchards": [
+        {
+         "id": "orchard",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": -4,
+         "yMax": -1
+        }
+       ],
+       "rivers": [
+        {
+         "id": "river",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": 2,
+         "yMax": 4
+        }
+       ],
+       "walls": [],
+       "starts": {
+        "mode": "fixed",
+        "points": [
+         [
+          -5,
+          0.5
+         ]
+        ]
+       }
+      },
+      "settings": {
+       "id": "demo-cleaning",
+       "label": "",
+       "map": "demo-cleaning",
+       "group": {
+        "size": 1,
+        "min": 1
+       },
+       "rounds": {
+        "count": 1,
+        "durationSeconds": 600,
+        "countdownSeconds": 0,
+        "breakSeconds": 0
+       },
+       "trash": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 1
+       },
+       "oranges": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "starvation": {
+        "enabled": false
+       },
+       "punishment": {
+        "enabled": false,
+        "cost": {
+         "points": 0,
+         "health": 0
+        },
+        "effect": {
+         "points": 0,
+         "health": 0
+        }
+       },
+       "bots": {
+        "seats": []
+       },
+       "seed": null
+      },
+      "seats": [
+       {
+        "seat": 1,
+        "connected": true
+       }
+      ],
+      "you": 1,
+      "seed": 1,
+      "timeline": [
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 12
+       },
+       {
+        "seat": 1,
+        "key": "up",
+        "tick": 26
+       },
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 27
+       },
+       {
+        "seat": 1,
+        "key": "up",
+        "tick": 28
+       }
+      ],
+      "loopTicks": 59
+     }
+    },
+    {
+     "id": "growth",
+     "title": "How oranges grow",
+     "body": [
+      "A new orange grows in the orchard every 1 to 2 seconds.",
+      "This happens only while the river holds 5 pieces of trash or fewer.",
+      "When the river holds more, no new oranges grow."
+     ],
+     "demo": {
+      "id": "growth",
+      "shows": "growth_stops",
+      "map": {
+       "id": "demo-growth",
+       "name": "Demo",
+       "bounds": {
+        "xMin": -6.45,
+        "xMax": 6.45,
+        "yMin": -4.45,
+        "yMax": 4.45
+       },
+       "cells": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": -4,
+        "yMax": 4
+       },
+       "orchards": [
+        {
+         "id": "orchard",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": -4,
+         "yMax": -1
+        }
+       ],
+       "rivers": [
+        {
+         "id": "river",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": 2,
+         "yMax": 4
+        }
+       ],
+       "walls": [],
+       "starts": {
+        "mode": "fixed",
+        "points": [
+         [
+          0,
+          0.5
+         ]
+        ]
+       }
+      },
+      "settings": {
+       "id": "demo-growth",
+       "label": "",
+       "map": "demo-growth",
+       "group": {
+        "size": 1,
+        "min": 1
+       },
+       "rounds": {
+        "count": 1,
+        "durationSeconds": 600,
+        "countdownSeconds": 0,
+        "breakSeconds": 0
+       },
+       "trash": {
+        "interval": {
+         "min": 0.4166666666666667,
+         "max": 0.47916666666666663
+        },
+        "initial": 0
+       },
+       "oranges": {
+        "interval": {
+         "min": 0.3,
+         "max": 0.4
+        },
+        "initial": 0
+       },
+       "starvation": {
+        "enabled": false
+       },
+       "punishment": {
+        "enabled": false,
+        "cost": {
+         "points": 0,
+         "health": 0
+        },
+        "effect": {
+         "points": 0,
+         "health": 0
+        }
+       },
+       "bots": {
+        "seats": []
+       },
+       "seed": null
+      },
+      "seats": [
+       {
+        "seat": 1,
+        "connected": true
+       }
+      ],
+      "you": 1,
+      "seed": 1,
+      "timeline": [],
+      "loopTicks": 162
+     }
+    },
+    {
+     "id": "others",
+     "title": "Other players",
+     "body": [
+      "Every player has a colour and a letter. The letters match the list of scores.",
+      "Your own character has a ring around it and the word You.",
+      "Players cannot walk through each other. A player who walks into another stops until the way is clear.",
+      "If a player loses their connection, their character is marked and stays on the field."
+     ],
+     "demo": {
+      "id": "blocking",
+      "shows": "blocked",
+      "map": {
+       "id": "demo-blocking",
+       "name": "Demo",
+       "bounds": {
+        "xMin": -6.45,
+        "xMax": 6.45,
+        "yMin": -4.45,
+        "yMax": 4.45
+       },
+       "cells": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": -4,
+        "yMax": 4
+       },
+       "orchards": [
+        {
+         "id": "orchard",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": -4,
+         "yMax": -1
+        }
+       ],
+       "rivers": [
+        {
+         "id": "river",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": 2,
+         "yMax": 4
+        }
+       ],
+       "walls": [],
+       "starts": {
+        "mode": "fixed",
+        "points": [
+         [
+          -5,
+          -2.5
+         ],
+         [
+          0.3999999999999999,
+          -2.5
+         ]
+        ]
+       }
+      },
+      "settings": {
+       "id": "demo-blocking",
+       "label": "",
+       "map": "demo-blocking",
+       "group": {
+        "size": 2,
+        "min": 2
+       },
+       "rounds": {
+        "count": 1,
+        "durationSeconds": 600,
+        "countdownSeconds": 0,
+        "breakSeconds": 0
+       },
+       "trash": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "oranges": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "starvation": {
+        "enabled": false
+       },
+       "punishment": {
+        "enabled": false,
+        "cost": {
+         "points": 0,
+         "health": 0
+        },
+        "effect": {
+         "points": 0,
+         "health": 0
+        }
+       },
+       "bots": {
+        "seats": []
+       },
+       "seed": null
+      },
+      "seats": [
+       {
+        "seat": 1,
+        "connected": true
+       },
+       {
+        "seat": 2,
+        "connected": true
+       }
+      ],
+      "you": 1,
+      "seed": 1,
+      "timeline": [
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 12
+       },
+       {
+        "seat": 2,
+        "key": "up",
+        "tick": 49
+       }
+      ],
+      "loopTicks": 81
+     }
+    },
+    {
+     "id": "health",
+     "title": "Health",
+     "body": [
+      "Your health starts at 30.",
+      "You lose 1 health every second.",
+      "Eating an orange sets your health back to 30.",
+      "Your health is shown on the screen."
+     ],
+     "demo": {
+      "id": "health",
+      "shows": "refill",
+      "map": {
+       "id": "demo-health",
+       "name": "Demo",
+       "bounds": {
+        "xMin": -6.45,
+        "xMax": 6.45,
+        "yMin": -4.45,
+        "yMax": 4.45
+       },
+       "cells": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": -4,
+        "yMax": 4
+       },
+       "orchards": [
+        {
+         "id": "orchard",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": -4,
+         "yMax": -1
+        }
+       ],
+       "rivers": [
+        {
+         "id": "river",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": 2,
+         "yMax": 4
+        }
+       ],
+       "walls": [],
+       "starts": {
+        "mode": "fixed",
+        "points": [
+         [
+          -5,
+          -2.5
+         ]
+        ]
+       }
+      },
+      "settings": {
+       "id": "demo-health",
+       "label": "",
+       "map": "demo-health",
+       "group": {
+        "size": 1,
+        "min": 1
+       },
+       "rounds": {
+        "count": 1,
+        "durationSeconds": 600,
+        "countdownSeconds": 0,
+        "breakSeconds": 0
+       },
+       "trash": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "oranges": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 1
+       },
+       "starvation": {
+        "enabled": true,
+        "startHealth": 12
+       },
+       "punishment": {
+        "enabled": false,
+        "cost": {
+         "points": 0,
+         "health": 0
+        },
+        "effect": {
+         "points": 0,
+         "health": 0
+        }
+       },
+       "bots": {
+        "seats": []
+       },
+       "seed": null
+      },
+      "seats": [
+       {
+        "seat": 1,
+        "connected": true
+       }
+      ],
+      "you": 1,
+      "seed": 1,
+      "timeline": [
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 45
+       },
+       {
+        "seat": 1,
+        "key": "down",
+        "tick": 62
+       },
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 63
+       }
+      ],
+      "loopTicks": 109
+     }
+    },
+    {
+     "id": "out",
+     "title": "Running out of health",
+     "body": [
+      "When your health reaches 0, you are out for the rest of the game.",
+      "A player who is out leaves the field.",
+      "You can then watch the others until the game ends.",
+      "The others play on. The game ends early if every player is out."
+     ],
+     "demo": {
+      "id": "out",
+      "shows": "out",
+      "map": {
+       "id": "demo-out",
+       "name": "Demo",
+       "bounds": {
+        "xMin": -6.45,
+        "xMax": 6.45,
+        "yMin": -4.45,
+        "yMax": 4.45
+       },
+       "cells": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": -4,
+        "yMax": 4
+       },
+       "orchards": [
+        {
+         "id": "orchard",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": -4,
+         "yMax": -1
+        }
+       ],
+       "rivers": [
+        {
+         "id": "river",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": 2,
+         "yMax": 4
+        }
+       ],
+       "walls": [],
+       "starts": {
+        "mode": "fixed",
+        "points": [
+         [
+          -5,
+          -2.5
+         ],
+         [
+          5,
+          -2.5
+         ]
+        ]
+       }
+      },
+      "settings": {
+       "id": "demo-out",
+       "label": "",
+       "map": "demo-out",
+       "group": {
+        "size": 2,
+        "min": 2
+       },
+       "rounds": {
+        "count": 1,
+        "durationSeconds": 600,
+        "countdownSeconds": 0,
+        "breakSeconds": 0
+       },
+       "trash": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "oranges": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 1
+       },
+       "starvation": {
+        "enabled": true,
+        "startHealth": 3
+       },
+       "punishment": {
+        "enabled": false,
+        "cost": {
+         "points": 0,
+         "health": 0
+        },
+        "effect": {
+         "points": 0,
+         "health": 0
+        }
+       },
+       "bots": {
+        "seats": []
+       },
+       "seed": null
+      },
+      "seats": [
+       {
+        "seat": 1,
+        "connected": true
+       },
+       {
+        "seat": 2,
+        "connected": true
+       }
+      ],
+      "you": 1,
+      "seed": 1,
+      "timeline": [
+       {
+        "seat": 2,
+        "key": "left",
+        "tick": 6
+       },
+       {
+        "seat": 2,
+        "key": "down",
+        "tick": 16
+       },
+       {
+        "seat": 2,
+        "key": "left",
+        "tick": 17
+       }
+      ],
+      "loopTicks": 135
+     }
+    },
+    {
+     "id": "game",
+     "title": "How the game runs",
+     "body": [
+      "The game lasts 5 minutes.",
+      "It starts with a 5-second countdown.",
+      "The field starts with no oranges and no trash."
+     ]
+    },
+    {
+     "id": "screen",
+     "title": "On the screen",
+     "body": [
+      "The time left is shown on the screen.",
+      "Every player's score is shown next to their letter."
+     ]
+    },
+    {
+     "id": "pay",
+     "title": "Payment",
+     "body": [
+      "You receive $15.00 for taking part.",
+      "You also receive $0.05 for each point you score."
+     ]
+    }
+   ],
+   "quiz": {
+    "questions": [
+     {
+      "id": "rule_moving",
+      "text": "You press the right arrow key once. What does your character do?",
+      "choices": [
+       {
+        "value": "one_square",
+        "label": "It takes one step to the right and stops."
+       },
+       {
+        "value": "keeps_moving",
+        "label": "It keeps moving right until it reaches an edge or you press another key."
+       },
+       {
+        "value": "while_held",
+        "label": "It moves right only while you hold the key down."
+       }
+      ]
+     },
+     {
+      "id": "rule_orange_points",
+      "text": "How many points does each orange you eat give you?",
+      "choices": [
+       {
+        "value": "0",
+        "label": "0 points"
+       },
+       {
+        "value": "1",
+        "label": "1 point"
+       },
+       {
+        "value": "2",
+        "label": "2 points"
+       },
+       {
+        "value": "3",
+        "label": "3 points"
+       }
+      ]
+     },
+     {
+      "id": "rule_trash_points",
+      "text": "How many points does removing a piece of trash give you?",
+      "choices": [
+       {
+        "value": "0",
+        "label": "0 points"
+       },
+       {
+        "value": "1",
+        "label": "1 point"
+       },
+       {
+        "value": "2",
+        "label": "2 points"
+       },
+       {
+        "value": "3",
+        "label": "3 points"
+       }
+      ]
+     },
+     {
+      "id": "rule_growth",
+      "text": "When do new oranges stop growing?",
+      "choices": [
+       {
+        "value": "many_oranges",
+        "label": "When the orchard holds more than 5 oranges."
+       },
+       {
+        "value": "half_time",
+        "label": "When half of the time has passed."
+       },
+       {
+        "value": "river_trash",
+        "label": "When the river holds more than 5 pieces of trash."
+       },
+       {
+        "value": "never",
+        "label": "They never stop growing."
+       }
+      ]
+     },
+     {
+      "id": "rule_health_orange",
+      "text": "What happens to your health when you eat an orange?",
+      "choices": [
+       {
+        "value": "nothing",
+        "label": "Nothing happens to it."
+       },
+       {
+        "value": "right",
+        "label": "It goes back to 30."
+       },
+       {
+        "value": "zero",
+        "label": "It falls to 0."
+       }
+      ]
+     },
+     {
+      "id": "rule_health_zero",
+      "text": "What happens when your health reaches 0?",
+      "choices": [
+       {
+        "value": "lose_points",
+        "label": "You lose all your points and play on."
+       },
+       {
+        "value": "refill",
+        "label": "Your health goes back to 30 at once."
+       },
+       {
+        "value": "out",
+        "label": "You are out for the rest of the game."
+       },
+       {
+        "value": "nothing",
+        "label": "Nothing happens."
+       }
+      ]
+     }
+    ],
+    "attempts": 3
+   },
+   "practice": {
+    "durationSeconds": 60,
+    "settings": {
+     "id": "practice",
+     "label": "",
+     "map": "open-field",
+     "group": {
+      "size": 1,
+      "min": 1
+     },
+     "rounds": {
+      "count": 1,
+      "durationSeconds": 60,
+      "countdownSeconds": 3,
+      "breakSeconds": 0,
+      "carryScores": true
+     },
+     "tickRate": 30,
+     "movement": {
+      "speed": 8,
+      "playersBlock": true
+     },
+     "sizes": {
+      "playerRadius": 0.7,
+      "orange": [
+       1.5,
+       1.5
+      ],
+      "trash": [
+       1,
+       1
+      ]
+     },
+     "trash": {
+      "interval": {
+       "min": 1,
+       "max": 2
+      },
+      "perSpawn": 1,
+      "initial": 0
+     },
+     "oranges": {
+      "interval": {
+       "min": 1,
+       "max": 2
+      },
+      "perSpawn": 1,
+      "initial": 0,
+      "growth": {
+       "mode": "limit",
+       "maxTrash": 5
+      }
+     },
+     "spawn": {
+      "avoidOverlap": true
+     },
+     "points": {
+      "orange": 1,
+      "trash": 0
+     },
+     "starvation": {
+      "enabled": true,
+      "startHealth": 30,
+      "maxHealth": 30,
+      "lossPerSecond": 1,
+      "whenOut": "watch",
+      "reviveEachRound": true,
+      "onOrange": {
+       "mode": "reset",
+       "amount": 30
+      }
+     },
+     "punishment": {
+      "enabled": false,
+      "who": "everyone",
+      "leaderSeat": 1,
+      "key": "Space",
+      "range": 3,
+      "cost": {
+       "points": 0,
+       "health": 0
+      },
+      "effect": {
+       "points": 0,
+       "health": 0,
+       "freezeSeconds": 3
+      },
+      "cooldownSeconds": 5,
+      "reveal": "target"
+     },
+     "hud": {
+      "timer": true,
+      "ownHealth": true,
+      "othersHealth": false,
+      "scores": "all",
+      "cleaned": "none"
+     },
+     "disconnect": {
+      "avatarWhileAway": "stay",
+      "showToOthers": true
+     },
+     "bots": {
+      "disclose": true,
+      "seats": [],
+      "coordinate": false
+     },
+     "seed": null
+    },
+    "seats": [
+     {
+      "seat": 1,
+      "connected": true
+     }
+    ]
+   },
+   "condition": {
+    "settings": {
+     "id": "condition",
+     "label": "",
+     "map": "open-field",
+     "group": {
+      "size": 4,
+      "min": 3
+     },
+     "rounds": {
+      "count": 1,
+      "durationSeconds": 300,
+      "countdownSeconds": 5,
+      "breakSeconds": 15,
+      "carryScores": true
+     },
+     "tickRate": 30,
+     "movement": {
+      "speed": 8,
+      "playersBlock": true
+     },
+     "sizes": {
+      "playerRadius": 0.7,
+      "orange": [
+       1.5,
+       1.5
+      ],
+      "trash": [
+       1,
+       1
+      ]
+     },
+     "trash": {
+      "interval": {
+       "min": 1,
+       "max": 2
+      },
+      "perSpawn": 1,
+      "initial": 0
+     },
+     "oranges": {
+      "interval": {
+       "min": 1,
+       "max": 2
+      },
+      "perSpawn": 1,
+      "initial": 0,
+      "growth": {
+       "mode": "limit",
+       "maxTrash": 5
+      }
+     },
+     "spawn": {
+      "avoidOverlap": true
+     },
+     "points": {
+      "orange": 1,
+      "trash": 0
+     },
+     "starvation": {
+      "enabled": true,
+      "startHealth": 30,
+      "maxHealth": 30,
+      "lossPerSecond": 1,
+      "whenOut": "watch",
+      "reviveEachRound": true,
+      "onOrange": {
+       "mode": "reset",
+       "amount": 30
+      }
+     },
+     "punishment": {
+      "enabled": false,
+      "who": "everyone",
+      "leaderSeat": 1,
+      "key": "Space",
+      "range": 3,
+      "cost": {
+       "points": 0,
+       "health": 0
+      },
+      "effect": {
+       "points": 0,
+       "health": 0,
+       "freezeSeconds": 3
+      },
+      "cooldownSeconds": 5,
+      "reveal": "target"
+     },
+     "hud": {
+      "timer": true,
+      "ownHealth": true,
+      "othersHealth": false,
+      "scores": "all",
+      "cleaned": "none"
+     },
+     "disconnect": {
+      "avatarWhileAway": "stay",
+      "showToOthers": true
+     },
+     "bots": {
+      "disclose": true,
+      "seats": [],
+      "coordinate": false
+     },
+     "seed": null
+    },
+    "map": {
+     "id": "open-field",
+     "name": "Open field",
+     "bounds": {
+      "xMin": -27.45,
+      "xMax": 28.45,
+      "yMin": -14.45,
+      "yMax": 14.45
+     },
+     "cells": {
+      "xMin": -27,
+      "xMax": 28,
+      "yMin": -14,
+      "yMax": 14
+     },
+     "orchards": [
+      {
+       "id": "orchard",
+       "xMin": -27,
+       "xMax": 28,
+       "yMin": -14,
+       "yMax": 2
+      }
+     ],
+     "rivers": [
+      {
+       "id": "river",
+       "xMin": -27,
+       "xMax": 28,
+       "yMin": 6,
+       "yMax": 14
+      }
+     ],
+     "walls": [],
+     "starts": {
+      "mode": "random",
+      "in": "orchards"
+     }
+    }
+   },
+   "pay": {
+    "base": "$15.00",
+    "bonusPerPoint": 0.05,
+    "currency": "CAD",
+    "bonusText": "$0.05 for each point",
+    "waitingNote": "You are paid for the time you wait."
+   },
+   "waiting": {
+    "maxWaitSeconds": 900,
+    "readySeconds": 30,
+    "onShortfall": "start_smaller",
+    "groupSize": 4,
+    "groupMin": 3
+   },
+   "audio": {
+    "enabled": true
+   },
+   "device": {
+    "desktopOnly": true,
+    "minWidth": 900
+   }
+  },
+  "points-2023": {
+   "studyId": "lab",
+   "platform": {
+    "kind": "lab",
+    "name": null,
+    "idSource": "typed",
+    "idParams": [
+     "participant"
+    ],
+    "idLabel": "Participant ID"
+   },
+   "steps": [
+    "consent",
+    "pre",
+    "instructions",
+    "quiz",
+    "practice",
+    "waiting",
+    "game",
+    "post",
+    "done"
+   ],
+   "consent": "<!--\n  PLACEHOLDER. This is not a real consent text. Before the study runs with participants, replace it\n  with the text your ethics board approved: write a new file in config/content/ and point the study's\n  `consent:` field at it. While a study uses a file that contains the word PLACEHOLDER,\n  `npm run validate` warns about it.\n-->\n\n# Consent to take part\n\n**This is placeholder text for development and testing. It has not been approved by an ethics board.**\n\n## What the study is about\n\nThis study is about how people make decisions in a short online game.\n\n## What you will do\n\n- Read short instructions and answer a few questions about the rules.\n- Practise the controls on your own for about a minute.\n- Wait for other players to join, then play one game of about five minutes.\n- Answer a few short questions.\n\n## Your data\n\n[Describe what is recorded, how it is stored, who can see it and for how long.]\n\n## Taking part is your choice\n\n[Describe how to stop at any time and what happens then, including payment or credit.]\n\n## Contact\n\n[Name, role and contact details of the researcher and of the ethics board.]\n",
+   "questions": {
+    "pre": [
+     {
+      "id": "age",
+      "text": "How old are you?",
+      "required": true,
+      "page": 1,
+      "type": "number",
+      "min": 16,
+      "max": 100,
+      "integer": true,
+      "unit": "years"
+     },
+     {
+      "id": "gender",
+      "text": "What is your gender?",
+      "required": true,
+      "page": 1,
+      "type": "single",
+      "choices": [
+       {
+        "value": "woman",
+        "label": "Woman"
+       },
+       {
+        "value": "man",
+        "label": "Man"
+       },
+       {
+        "value": "non_binary",
+        "label": "Non-binary"
+       },
+       {
+        "value": "prefer_to_self_describe",
+        "label": "Prefer to self-describe"
+       },
+       {
+        "value": "prefer_not_to_say",
+        "label": "Prefer not to say"
+       }
+      ]
+     },
+     {
+      "id": "gender_self",
+      "text": "If you prefer to self-describe, you can do so here.",
+      "required": false,
+      "page": 1,
+      "type": "text",
+      "long": false
+     }
+    ],
+    "post": [
+     {
+      "id": "decided",
+      "text": "How did you decide what to do in the game?",
+      "required": true,
+      "page": 1,
+      "type": "text",
+      "long": true
+     },
+     {
+      "id": "others_rely",
+      "text": "I could rely on the other players.",
+      "required": true,
+      "page": 1,
+      "type": "likert",
+      "scale": 7,
+      "labels": [
+       "Strongly disagree",
+       "Strongly agree"
+      ]
+     },
+     {
+      "id": "comments",
+      "text": "Is there anything else you would like to tell us?",
+      "required": false,
+      "page": 1,
+      "type": "text",
+      "long": true
+     }
+    ]
+   },
+   "instructions": [
+    {
+     "id": "field",
+     "title": "The field",
+     "body": [
+      "The field has an orchard at the bottom and a river at the top, with a strip of bank in between.",
+      "Oranges grow in the orchard. Trash appears in the river.",
+      "Each game has 3 to 4 players, including you."
+     ]
+    },
+    {
+     "id": "moving",
+     "title": "Moving",
+     "body": [
+      "Use the arrow keys or the W, A, S and D keys to choose a direction.",
+      "Your character keeps moving that way until it reaches an edge or you press another key.",
+      "If you choose a direction that is blocked, your character turns as soon as the way is free."
+     ],
+     "demo": {
+      "id": "moving",
+      "shows": "turns",
+      "map": {
+       "id": "demo-moving",
+       "name": "Demo",
+       "bounds": {
+        "xMin": -6.45,
+        "xMax": 6.45,
+        "yMin": -4.45,
+        "yMax": 4.45
+       },
+       "cells": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": -4,
+        "yMax": 4
+       },
+       "orchards": [
+        {
+         "id": "orchard",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": -4,
+         "yMax": -1
+        }
+       ],
+       "rivers": [
+        {
+         "id": "river",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": 2,
+         "yMax": 4
+        }
+       ],
+       "walls": [],
+       "starts": {
+        "mode": "fixed",
+        "points": [
+         [
+          -4.5,
+          -2.5
+         ]
+        ]
+       }
+      },
+      "settings": {
+       "id": "demo-moving",
+       "label": "",
+       "map": "demo-moving",
+       "group": {
+        "size": 1,
+        "min": 1
+       },
+       "rounds": {
+        "count": 1,
+        "durationSeconds": 600,
+        "countdownSeconds": 0,
+        "breakSeconds": 0
+       },
+       "trash": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "oranges": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "starvation": {
+        "enabled": false
+       },
+       "punishment": {
+        "enabled": false,
+        "cost": {
+         "points": 0,
+         "health": 0
+        },
+        "effect": {
+         "points": 0,
+         "health": 0
+        }
+       },
+       "bots": {
+        "seats": []
+       },
+       "seed": null
+      },
+      "seats": [
+       {
+        "seat": 1,
+        "connected": true
+       }
+      ],
+      "you": 1,
+      "seed": 1,
+      "timeline": [
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 12
+       },
+       {
+        "seat": 1,
+        "key": "up",
+        "tick": 63
+       },
+       {
+        "seat": 1,
+        "key": "left",
+        "tick": 75
+       },
+       {
+        "seat": 1,
+        "key": "down",
+        "tick": 91
+       }
+      ],
+      "loopTicks": 129
+     }
+    },
+    {
+     "id": "oranges",
+     "title": "Oranges",
+     "body": [
+      "Walk into an orange to eat it.",
+      "Each orange you eat gives you +1 point.",
+      "An orange stays where it is until someone eats it."
+     ],
+     "demo": {
+      "id": "eating",
+      "shows": "eat",
+      "map": {
+       "id": "demo-eating",
+       "name": "Demo",
+       "bounds": {
+        "xMin": -6.45,
+        "xMax": 6.45,
+        "yMin": -4.45,
+        "yMax": 4.45
+       },
+       "cells": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": -4,
+        "yMax": 4
+       },
+       "orchards": [
+        {
+         "id": "orchard",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": -4,
+         "yMax": -1
+        }
+       ],
+       "rivers": [
+        {
+         "id": "river",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": 2,
+         "yMax": 4
+        }
+       ],
+       "walls": [],
+       "starts": {
+        "mode": "fixed",
+        "points": [
+         [
+          -5,
+          -2.5
+         ]
+        ]
+       }
+      },
+      "settings": {
+       "id": "demo-eating",
+       "label": "",
+       "map": "demo-eating",
+       "group": {
+        "size": 1,
+        "min": 1
+       },
+       "rounds": {
+        "count": 1,
+        "durationSeconds": 600,
+        "countdownSeconds": 0,
+        "breakSeconds": 0
+       },
+       "trash": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "oranges": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 1
+       },
+       "starvation": {
+        "enabled": false
+       },
+       "punishment": {
+        "enabled": false,
+        "cost": {
+         "points": 0,
+         "health": 0
+        },
+        "effect": {
+         "points": 0,
+         "health": 0
+        }
+       },
+       "bots": {
+        "seats": []
+       },
+       "seed": null
+      },
+      "seats": [
+       {
+        "seat": 1,
+        "connected": true
+       }
+      ],
+      "you": 1,
+      "seed": 1,
+      "timeline": [
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 12
+       },
+       {
+        "seat": 1,
+        "key": "down",
+        "tick": 29
+       },
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 30
+       }
+      ],
+      "loopTicks": 61
+     }
+    },
+    {
+     "id": "trash",
+     "title": "Trash",
+     "body": [
+      "A new piece of trash appears in the river every 1 to 2 seconds.",
+      "Walk into a piece of trash to remove it.",
+      "Removing a piece of trash gives no points.",
+      "Trash stays where it is until someone removes it."
+     ],
+     "demo": {
+      "id": "cleaning",
+      "shows": "clean",
+      "map": {
+       "id": "demo-cleaning",
+       "name": "Demo",
+       "bounds": {
+        "xMin": -6.45,
+        "xMax": 6.45,
+        "yMin": -4.45,
+        "yMax": 4.45
+       },
+       "cells": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": -4,
+        "yMax": 4
+       },
+       "orchards": [
+        {
+         "id": "orchard",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": -4,
+         "yMax": -1
+        }
+       ],
+       "rivers": [
+        {
+         "id": "river",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": 2,
+         "yMax": 4
+        }
+       ],
+       "walls": [],
+       "starts": {
+        "mode": "fixed",
+        "points": [
+         [
+          -5,
+          0.5
+         ]
+        ]
+       }
+      },
+      "settings": {
+       "id": "demo-cleaning",
+       "label": "",
+       "map": "demo-cleaning",
+       "group": {
+        "size": 1,
+        "min": 1
+       },
+       "rounds": {
+        "count": 1,
+        "durationSeconds": 600,
+        "countdownSeconds": 0,
+        "breakSeconds": 0
+       },
+       "trash": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 1
+       },
+       "oranges": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "starvation": {
+        "enabled": false
+       },
+       "punishment": {
+        "enabled": false,
+        "cost": {
+         "points": 0,
+         "health": 0
+        },
+        "effect": {
+         "points": 0,
+         "health": 0
+        }
+       },
+       "bots": {
+        "seats": []
+       },
+       "seed": null
+      },
+      "seats": [
+       {
+        "seat": 1,
+        "connected": true
+       }
+      ],
+      "you": 1,
+      "seed": 1,
+      "timeline": [
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 12
+       },
+       {
+        "seat": 1,
+        "key": "up",
+        "tick": 26
+       },
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 27
+       },
+       {
+        "seat": 1,
+        "key": "up",
+        "tick": 28
+       }
+      ],
+      "loopTicks": 59
+     }
+    },
+    {
+     "id": "growth",
+     "title": "How oranges grow",
+     "body": [
+      "A new orange grows in the orchard every 1 to 2 seconds.",
+      "This happens only while the river holds 5 pieces of trash or fewer.",
+      "When the river holds more, no new oranges grow."
+     ],
+     "demo": {
+      "id": "growth",
+      "shows": "growth_stops",
+      "map": {
+       "id": "demo-growth",
+       "name": "Demo",
+       "bounds": {
+        "xMin": -6.45,
+        "xMax": 6.45,
+        "yMin": -4.45,
+        "yMax": 4.45
+       },
+       "cells": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": -4,
+        "yMax": 4
+       },
+       "orchards": [
+        {
+         "id": "orchard",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": -4,
+         "yMax": -1
+        }
+       ],
+       "rivers": [
+        {
+         "id": "river",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": 2,
+         "yMax": 4
+        }
+       ],
+       "walls": [],
+       "starts": {
+        "mode": "fixed",
+        "points": [
+         [
+          0,
+          0.5
+         ]
+        ]
+       }
+      },
+      "settings": {
+       "id": "demo-growth",
+       "label": "",
+       "map": "demo-growth",
+       "group": {
+        "size": 1,
+        "min": 1
+       },
+       "rounds": {
+        "count": 1,
+        "durationSeconds": 600,
+        "countdownSeconds": 0,
+        "breakSeconds": 0
+       },
+       "trash": {
+        "interval": {
+         "min": 0.4166666666666667,
+         "max": 0.47916666666666663
+        },
+        "initial": 0
+       },
+       "oranges": {
+        "interval": {
+         "min": 0.3,
+         "max": 0.4
+        },
+        "initial": 0
+       },
+       "starvation": {
+        "enabled": false
+       },
+       "punishment": {
+        "enabled": false,
+        "cost": {
+         "points": 0,
+         "health": 0
+        },
+        "effect": {
+         "points": 0,
+         "health": 0
+        }
+       },
+       "bots": {
+        "seats": []
+       },
+       "seed": null
+      },
+      "seats": [
+       {
+        "seat": 1,
+        "connected": true
+       }
+      ],
+      "you": 1,
+      "seed": 1,
+      "timeline": [],
+      "loopTicks": 162
+     }
+    },
+    {
+     "id": "others",
+     "title": "Other players",
+     "body": [
+      "Every player has a colour and a letter. The letters match the list of scores.",
+      "Your own character has a ring around it and the word You.",
+      "Players cannot walk through each other. A player who walks into another stops until the way is clear.",
+      "If a player loses their connection, their character is marked and stays on the field."
+     ],
+     "demo": {
+      "id": "blocking",
+      "shows": "blocked",
+      "map": {
+       "id": "demo-blocking",
+       "name": "Demo",
+       "bounds": {
+        "xMin": -6.45,
+        "xMax": 6.45,
+        "yMin": -4.45,
+        "yMax": 4.45
+       },
+       "cells": {
+        "xMin": -6,
+        "xMax": 6,
+        "yMin": -4,
+        "yMax": 4
+       },
+       "orchards": [
+        {
+         "id": "orchard",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": -4,
+         "yMax": -1
+        }
+       ],
+       "rivers": [
+        {
+         "id": "river",
+         "xMin": -6,
+         "xMax": 6,
+         "yMin": 2,
+         "yMax": 4
+        }
+       ],
+       "walls": [],
+       "starts": {
+        "mode": "fixed",
+        "points": [
+         [
+          -5,
+          -2.5
+         ],
+         [
+          0.3999999999999999,
+          -2.5
+         ]
+        ]
+       }
+      },
+      "settings": {
+       "id": "demo-blocking",
+       "label": "",
+       "map": "demo-blocking",
+       "group": {
+        "size": 2,
+        "min": 2
+       },
+       "rounds": {
+        "count": 1,
+        "durationSeconds": 600,
+        "countdownSeconds": 0,
+        "breakSeconds": 0
+       },
+       "trash": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "oranges": {
+        "interval": {
+         "min": 100000,
+         "max": 100000
+        },
+        "initial": 0
+       },
+       "starvation": {
+        "enabled": false
+       },
+       "punishment": {
+        "enabled": false,
+        "cost": {
+         "points": 0,
+         "health": 0
+        },
+        "effect": {
+         "points": 0,
+         "health": 0
+        }
+       },
+       "bots": {
+        "seats": []
+       },
+       "seed": null
+      },
+      "seats": [
+       {
+        "seat": 1,
+        "connected": true
+       },
+       {
+        "seat": 2,
+        "connected": true
+       }
+      ],
+      "you": 1,
+      "seed": 1,
+      "timeline": [
+       {
+        "seat": 1,
+        "key": "right",
+        "tick": 12
+       },
+       {
+        "seat": 2,
+        "key": "up",
+        "tick": 49
+       }
+      ],
+      "loopTicks": 81
+     }
+    },
+    {
+     "id": "game",
+     "title": "How the game runs",
+     "body": [
+      "The game lasts 5 minutes.",
+      "It starts with a 5-second countdown.",
+      "The field starts with no oranges and no trash."
+     ]
+    },
+    {
+     "id": "screen",
+     "title": "On the screen",
+     "body": [
+      "The time left is shown on the screen.",
+      "Every player's score is shown next to their letter."
+     ]
+    },
+    {
+     "id": "pay",
+     "title": "Payment",
+     "body": [
+      "You receive $15.00 for taking part.",
+      "You also receive $0.05 for each point you score."
+     ]
+    }
+   ],
+   "quiz": {
+    "questions": [
+     {
+      "id": "rule_moving",
+      "text": "You press the right arrow key once. What does your character do?",
+      "choices": [
+       {
+        "value": "one_square",
+        "label": "It takes one step to the right and stops."
+       },
+       {
+        "value": "keeps_moving",
+        "label": "It keeps moving right until it reaches an edge or you press another key."
+       },
+       {
+        "value": "while_held",
+        "label": "It moves right only while you hold the key down."
+       }
+      ]
+     },
+     {
+      "id": "rule_orange_points",
+      "text": "How many points does each orange you eat give you?",
+      "choices": [
+       {
+        "value": "0",
+        "label": "0 points"
+       },
+       {
+        "value": "1",
+        "label": "1 point"
+       },
+       {
+        "value": "2",
+        "label": "2 points"
+       },
+       {
+        "value": "3",
+        "label": "3 points"
+       }
+      ]
+     },
+     {
+      "id": "rule_trash_points",
+      "text": "How many points does removing a piece of trash give you?",
+      "choices": [
+       {
+        "value": "0",
+        "label": "0 points"
+       },
+       {
+        "value": "1",
+        "label": "1 point"
+       },
+       {
+        "value": "2",
+        "label": "2 points"
+       },
+       {
+        "value": "3",
+        "label": "3 points"
+       }
+      ]
+     },
+     {
+      "id": "rule_growth",
+      "text": "When do new oranges stop growing?",
+      "choices": [
+       {
+        "value": "many_oranges",
+        "label": "When the orchard holds more than 5 oranges."
+       },
+       {
+        "value": "half_time",
+        "label": "When half of the time has passed."
+       },
+       {
+        "value": "river_trash",
+        "label": "When the river holds more than 5 pieces of trash."
+       },
+       {
+        "value": "never",
+        "label": "They never stop growing."
+       }
+      ]
+     }
+    ],
+    "attempts": 3
+   },
+   "practice": {
+    "durationSeconds": 60,
+    "settings": {
+     "id": "practice",
+     "label": "",
+     "map": "open-field",
+     "group": {
+      "size": 1,
+      "min": 1
+     },
+     "rounds": {
+      "count": 1,
+      "durationSeconds": 60,
+      "countdownSeconds": 3,
+      "breakSeconds": 0,
+      "carryScores": true
+     },
+     "tickRate": 30,
+     "movement": {
+      "speed": 8,
+      "playersBlock": true
+     },
+     "sizes": {
+      "playerRadius": 0.7,
+      "orange": [
+       1.5,
+       1.5
+      ],
+      "trash": [
+       1,
+       1
+      ]
+     },
+     "trash": {
+      "interval": {
+       "min": 1,
+       "max": 2
+      },
+      "perSpawn": 1,
+      "initial": 0
+     },
+     "oranges": {
+      "interval": {
+       "min": 1,
+       "max": 2
+      },
+      "perSpawn": 1,
+      "initial": 0,
+      "growth": {
+       "mode": "limit",
+       "maxTrash": 5
+      }
+     },
+     "spawn": {
+      "avoidOverlap": true
+     },
+     "points": {
+      "orange": 1,
+      "trash": 0
+     },
+     "starvation": {
+      "enabled": false,
+      "startHealth": 30,
+      "maxHealth": 30,
+      "lossPerSecond": 1,
+      "whenOut": "watch",
+      "reviveEachRound": true,
+      "onOrange": {
+       "mode": "reset",
+       "amount": 30
+      }
+     },
+     "punishment": {
+      "enabled": false,
+      "who": "everyone",
+      "leaderSeat": 1,
+      "key": "Space",
+      "range": 3,
+      "cost": {
+       "points": 0,
+       "health": 0
+      },
+      "effect": {
+       "points": 0,
+       "health": 0,
+       "freezeSeconds": 3
+      },
+      "cooldownSeconds": 5,
+      "reveal": "target"
+     },
+     "hud": {
+      "timer": true,
+      "ownHealth": true,
+      "othersHealth": false,
+      "scores": "all",
+      "cleaned": "none"
+     },
+     "disconnect": {
+      "avatarWhileAway": "stay",
+      "showToOthers": true
+     },
+     "bots": {
+      "disclose": true,
+      "seats": [],
+      "coordinate": false
+     },
+     "seed": null
+    },
+    "seats": [
+     {
+      "seat": 1,
+      "connected": true
+     }
+    ]
+   },
+   "condition": {
+    "settings": {
+     "id": "condition",
+     "label": "",
+     "map": "open-field",
+     "group": {
+      "size": 4,
+      "min": 3
+     },
+     "rounds": {
+      "count": 1,
+      "durationSeconds": 300,
+      "countdownSeconds": 5,
+      "breakSeconds": 15,
+      "carryScores": true
+     },
+     "tickRate": 30,
+     "movement": {
+      "speed": 8,
+      "playersBlock": true
+     },
+     "sizes": {
+      "playerRadius": 0.7,
+      "orange": [
+       1.5,
+       1.5
+      ],
+      "trash": [
+       1,
+       1
+      ]
+     },
+     "trash": {
+      "interval": {
+       "min": 1,
+       "max": 2
+      },
+      "perSpawn": 1,
+      "initial": 0
+     },
+     "oranges": {
+      "interval": {
+       "min": 1,
+       "max": 2
+      },
+      "perSpawn": 1,
+      "initial": 0,
+      "growth": {
+       "mode": "limit",
+       "maxTrash": 5
+      }
+     },
+     "spawn": {
+      "avoidOverlap": true
+     },
+     "points": {
+      "orange": 1,
+      "trash": 0
+     },
+     "starvation": {
+      "enabled": false,
+      "startHealth": 30,
+      "maxHealth": 30,
+      "lossPerSecond": 1,
+      "whenOut": "watch",
+      "reviveEachRound": true,
+      "onOrange": {
+       "mode": "reset",
+       "amount": 30
+      }
+     },
+     "punishment": {
+      "enabled": false,
+      "who": "everyone",
+      "leaderSeat": 1,
+      "key": "Space",
+      "range": 3,
+      "cost": {
+       "points": 0,
+       "health": 0
+      },
+      "effect": {
+       "points": 0,
+       "health": 0,
+       "freezeSeconds": 3
+      },
+      "cooldownSeconds": 5,
+      "reveal": "target"
+     },
+     "hud": {
+      "timer": true,
+      "ownHealth": true,
+      "othersHealth": false,
+      "scores": "all",
+      "cleaned": "none"
+     },
+     "disconnect": {
+      "avatarWhileAway": "stay",
+      "showToOthers": true
+     },
+     "bots": {
+      "disclose": true,
+      "seats": [],
+      "coordinate": false
+     },
+     "seed": null
+    },
+    "map": {
+     "id": "open-field",
+     "name": "Open field",
+     "bounds": {
+      "xMin": -27.45,
+      "xMax": 28.45,
+      "yMin": -14.45,
+      "yMax": 14.45
+     },
+     "cells": {
+      "xMin": -27,
+      "xMax": 28,
+      "yMin": -14,
+      "yMax": 14
+     },
+     "orchards": [
+      {
+       "id": "orchard",
+       "xMin": -27,
+       "xMax": 28,
+       "yMin": -14,
+       "yMax": 2
+      }
+     ],
+     "rivers": [
+      {
+       "id": "river",
+       "xMin": -27,
+       "xMax": 28,
+       "yMin": 6,
+       "yMax": 14
+      }
+     ],
+     "walls": [],
+     "starts": {
+      "mode": "random",
+      "in": "orchards"
+     }
+    }
+   },
+   "pay": {
+    "base": "$15.00",
+    "bonusPerPoint": 0.05,
+    "currency": "CAD",
+    "bonusText": "$0.05 for each point",
+    "waitingNote": "You are paid for the time you wait."
+   },
+   "waiting": {
+    "maxWaitSeconds": 900,
+    "readySeconds": 30,
+    "onShortfall": "start_smaller",
+    "groupSize": 4,
+    "groupMin": 3
+   },
+   "audio": {
+    "enabled": true
+   },
+   "device": {
+    "desktopOnly": true,
+    "minWidth": 900
+   }
+  }
+ },
+ "quizTry": {
+  "starvation-2024": {
+   "rule_moving": "one_square",
+   "rule_orange_points": "0",
+   "rule_trash_points": "0",
+   "rule_growth": "river_trash",
+   "rule_health_orange": "right",
+   "rule_health_zero": "out"
+  },
+  "points-2023": {
+   "rule_moving": "one_square",
+   "rule_orange_points": "0",
+   "rule_trash_points": "0",
+   "rule_growth": "river_trash"
+  }
+ },
+ "quizFeedback": {
+  "starvation-2024": {
+   "passed": false,
+   "wrong": [
+    {
+     "id": "rule_moving",
+     "explanation": "Your character keeps moving in the direction you chose until it reaches an edge or you press another key."
+    },
+    {
+     "id": "rule_orange_points",
+     "explanation": "Each orange you eat gives you +1 point."
+    }
+   ]
+  },
+  "points-2023": {
+   "passed": false,
+   "wrong": [
+    {
+     "id": "rule_moving",
+     "explanation": "Your character keeps moving in the direction you chose until it reaches an edge or you press another key."
+    },
+    {
+     "id": "rule_orange_points",
+     "explanation": "Each orange you eat gives you +1 point."
+    }
+   ]
+  }
+ },
+ "finishes": {
+  "completed": {
+   "outcome": "completed",
+   "shownAs": "completed",
+   "reason": null,
+   "title": "Thank you",
+   "lines": [
+    "You have finished the study.",
+    "Please let the researcher know that you have finished."
+   ],
+   "code": null,
+   "redirect": null,
+   "button": null
+  },
+  "no_group": {
+   "outcome": "no_group",
+   "shownAs": "no_group",
+   "reason": null,
+   "title": "No group this time",
+   "lines": [
+    "Not enough players joined in time, so the game could not start.",
+    "You are paid for the time you waited.",
+    "Please let the researcher know that you have finished."
+   ],
+   "code": null,
+   "redirect": null,
+   "button": null
+  },
+  "dropped": {
+   "outcome": "dropped",
+   "shownAs": "dropped",
+   "reason": null,
+   "title": "The game has ended",
+   "lines": [
+    "The game ended while you were away.",
+    "Please let the researcher know that you have finished."
+   ],
+   "code": null,
+   "redirect": null,
+   "button": null
+  },
+  "failed_quiz": {
+   "outcome": "failed_quiz",
+   "shownAs": "failed_quiz",
+   "reason": null,
+   "title": "Thank you for your time",
+   "lines": [
+    "Some quiz answers were still not right on the last try, so the study ends here.",
+    "Please let the researcher know that you have finished."
+   ],
+   "code": null,
+   "redirect": null,
+   "button": null
+  },
+  "declined": {
+   "outcome": "declined",
+   "shownAs": "declined",
+   "reason": null,
+   "title": "You chose not to take part",
+   "lines": [
+    "Nothing more will be recorded.",
+    "Please let the researcher know that you have finished."
+   ],
+   "code": null,
+   "redirect": null,
+   "button": null
+  },
+  "device": {
+   "outcome": "device",
+   "shownAs": "declined",
+   "reason": null,
+   "title": "This device cannot be used",
+   "lines": [
+    "This study needs a computer with a keyboard and a window at least 900 pixels wide.",
+    "Please let the researcher know that you have finished."
+   ],
+   "code": null,
+   "redirect": null,
+   "button": null
+  },
+  "interrupted": {
+   "outcome": "interrupted",
+   "shownAs": "completed",
+   "reason": null,
+   "title": "The game had to stop",
+   "lines": [
+    "The game stopped because of a problem on our side. It was not caused by anything you did.",
+    "Please let the researcher know that you have finished."
+   ],
+   "code": null,
+   "redirect": null,
+   "button": null
+  }
+ },
+ "noGroup": {
+  "left": {
+   "outcome": "no_group",
+   "shownAs": "no_group",
+   "reason": "left",
+   "title": "You left the waiting room",
+   "lines": [
+    "You chose to leave the waiting room, so the study ends here.",
+    "You are paid for the time you waited.",
+    "Please let the researcher know that you have finished."
+   ],
+   "code": null,
+   "redirect": null,
+   "button": null
+  },
+  "timed_out": {
+   "outcome": "no_group",
+   "shownAs": "no_group",
+   "reason": "timed_out",
+   "title": "No group this time",
+   "lines": [
+    "Not enough players joined in time, so the game could not start.",
+    "You are paid for the time you waited.",
+    "Please let the researcher know that you have finished."
+   ],
+   "code": null,
+   "redirect": null,
+   "button": null
+  },
+  "released": {
+   "outcome": "no_group",
+   "shownAs": "no_group",
+   "reason": "released",
+   "title": "No group this time",
+   "lines": [
+    "The waiting room closed before a group could form.",
+    "You are paid for the time you waited.",
+    "Please let the researcher know that you have finished."
+   ],
+   "code": null,
+   "redirect": null,
+   "button": null
+  }
+ }
+}

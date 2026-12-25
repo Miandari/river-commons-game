@@ -1,0 +1,8 @@
+# Four people, a 30-second game with starvation on and trash twice a second: a fuller game for the
+# browser runs.
+id: integ-four
+label: Integrity, four people
+group: { size: 4, min: 4 }
+rounds: { durationSeconds: 30, countdownSeconds: 2 }
+trash: { interval: { min: 0.5, max: 0.5 } }
+oranges: { initial: 10 }

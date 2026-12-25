@@ -1,0 +1,8 @@
+# End-to-end tests: four seats, a 25-second game after a 2-second countdown. Thirty oranges are on
+# the field from the start, so players who move about score (and the bonus file has rows).
+# Health starts at 30 and drops 1 a second, so nobody runs out in 25 seconds.
+id: e2e-four
+label: Four seats, short game, for end-to-end tests
+group: { size: 4, min: 2 }
+rounds: { durationSeconds: 25, countdownSeconds: 2 }
+oranges: { initial: 30 }

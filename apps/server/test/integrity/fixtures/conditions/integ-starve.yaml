@@ -1,0 +1,8 @@
+# Health runs out after 4 seconds of play and no orange grows before then: everyone is out, and
+# the game ends early.
+id: integ-starve
+label: Integrity, players run out
+group: { size: 2, min: 1 }
+rounds: { durationSeconds: 20, countdownSeconds: 1 }
+starvation: { startHealth: 4, maxHealth: 30, whenOut: watch }
+oranges: { interval: { min: 100, max: 100 } }

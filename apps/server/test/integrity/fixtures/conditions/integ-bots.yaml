@@ -1,0 +1,10 @@
+# Two people and a cleaning computer player on seat 3 that eats when hungry.
+id: integ-bots
+label: Integrity, with a computer player
+group: { size: 3, min: 2 }
+rounds: { durationSeconds: 10, countdownSeconds: 1 }
+oranges: { initial: 20 }
+bots:
+  disclose: true
+  seats:
+    - { seat: 3, policy: cleaner, hungerBelow: 25 }

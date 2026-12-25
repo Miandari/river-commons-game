@@ -1,0 +1,9 @@
+# Three people and one computer player on seat 4 that cleans whenever there is trash
+# and goes to eat when its health is under 12. Computer players are labelled.
+id: with-bots
+label: Starvation, three people and a cleaning computer player
+group: { size: 4, min: 3 }
+bots:
+  disclose: true
+  seats:
+    - { seat: 4, policy: cleaner, hungerBelow: 12 }

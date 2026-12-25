@@ -1,0 +1,34 @@
+# For development and end-to-end tests: the short two-player condition (test-short), one question
+# before and two after, a 10-second practice and short waits. It uses the Prolific flow, so open it
+# with PROLIFIC_PID, STUDY_ID and SESSION_ID, each 24 letters or digits (any will do here).
+id: local-test
+title: River commons (test)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: TESTDONE }
+    no_group:    { code: TESTNOGROUP }
+    dropped:     { code: TESTDROPPED }
+    failed_quiz: { code: TESTQUIZ }
+    declined:    { code: TESTDECLINED }
+conditions: { assign: fixed, list: [test-short] }
+device: { desktopOnly: true, minWidth: 900 }
+consent: content/consent-example.md
+pay: { base: "£1.00", bonusPerPoint: 0.01, currency: GBP, waitingNote: "You are paid for the time you wait." }
+
+questions:
+  pre:
+    - { id: ready, type: single, text: "Are you ready to start?", choices: [Yes, Not yet] }
+  post:
+    - id: easy
+      type: likert
+      text: "The game was easy to play."
+      scale: 5
+      labels: ["Strongly disagree", "Strongly agree"]
+      middle: Neither
+    - { id: notes, type: text, text: "Any notes?", required: false }
+
+quiz: { auto: true, attempts: 2 }
+practice: { durationSeconds: 10 }
+# Short waits, so tests reach the ready check and the no-group code quickly.
+waiting: { maxWaitSeconds: 30, readySeconds: 10, onShortfall: release }

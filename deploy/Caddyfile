@@ -1,0 +1,55 @@
+# Caddy in front of the game server (deploy/compose.yaml): HTTPS for DOMAIN with a certificate it
+# gets and renews by itself (Let's Encrypt; for localhost its own), plain HTTP sent on to HTTPS,
+# WebSockets passed through. DOMAIN and ACME_EMAIL come from deploy/.env.
+{
+	email {$ACME_EMAIL}
+
+	# HTTP/1.1 and HTTP/2 only (no HTTP/3), so only TCP ports 80 and 443 need to be open.
+	servers {
+		protocols h1 h2
+	}
+
+	# There is no access log: study links carry participant ids, which are kept in the database
+	# only. Caddy still writes a line when the server could not answer a request; those lines are
+	# kept without the query string and the referrer.
+	log {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "[?].*" "?(removed)"
+				request>headers>Referer delete
+			}
+		}
+	}
+}
+
+{$DOMAIN} {
+	# Limits on what a request may send, before it reaches the server. Joining a game sends well
+	# under 1 kB (the server refuses more than 8 kB there), and the API takes 256 kB at most.
+	# Exports are downloads, and WebSocket messages are not request bodies, so neither is limited.
+	request_body /matchmake/* {
+		max_size 16KB
+	}
+	request_body {
+		max_size 1MB
+	}
+
+	# Pages, scripts, styles and JSON compressed for browsers that accept it.
+	encode zstd gzip
+
+	# The server sets its own security headers (Content-Security-Policy and the rest); they pass
+	# through unchanged. HSTS is set here as well, so that Caddy's own answers carry it too
+	# (a 502 while the server restarts). Deferred, so it replaces the server's: one header, not two.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		defer
+	}
+
+	# Every request, WebSocket upgrades included, goes to the server. Caddy sets X-Forwarded-For to
+	# the participant's address, which the server uses for its rate limits.
+	reverse_proxy app:2567 {
+		# While the server restarts (a few seconds), wait for it rather than answer 502 at once.
+		lb_try_duration 10s
+	}
+}

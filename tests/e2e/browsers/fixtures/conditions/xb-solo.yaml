@@ -1,0 +1,7 @@
+# For the cross-browser tests (tests/e2e/browsers): one seat and a 60-second game, so one browser
+# can go straight from the waiting room into a game and stay there long enough to go offline and
+# come back.
+id: xb-solo
+label: One seat, 60 s game (cross-browser tests)
+group: { size: 1, min: 1 }
+rounds: { durationSeconds: 60, countdownSeconds: 2 }

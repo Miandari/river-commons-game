@@ -1,0 +1,34 @@
+{
+  "name": "river-commons-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "River commons: a real-time multiplayer cooperation game for behavioural experiments",
+  "workspaces": ["packages/engine", "packages/shared", "apps/server", "apps/client", "tests/e2e"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c auto \"npm run dev -w @river/server\" \"npm run dev -w @river/client\"",
+    "build": "npm run build -w @river/client && npm run build -w @river/server",
+    "start": "npm run start -w @river/server",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "sim": "npm run sim -w @river/engine --",
+    "validate": "npm run validate -w @river/server --",
+    "export": "npm run export -w @river/server --",
+    "e2e": "npm run e2e -w @river/e2e --",
+    "load": "npm run load -w @river/e2e --",
+    "replay": "npm run replay -w @river/server --",
+    "check": "node scripts/check.mjs check",
+    "check:look": "node scripts/check.mjs look",
+    "check:all": "node scripts/check.mjs all",
+    "smoke": "node scripts/check.mjs smoke"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "concurrently": "^10.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

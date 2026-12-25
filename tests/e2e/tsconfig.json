@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // Everything in this workspace except the browser suites, which need the DOM library and so have
+  // their own tsconfig. The typecheck script in package.json runs all four.
+  "include": ["**/*"],
+  "exclude": ["node_modules", "test-results", "a11y", "browsers", "net"]
+}

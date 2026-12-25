@@ -1,0 +1,6 @@
+# Oranges slow down gradually instead of stopping at 5 pieces of trash:
+# every spawn happens with chance (10 - trash) / 10, so none grow at 10 pieces or more.
+id: gradual-growth
+label: Starvation with gradual orange growth
+oranges:
+  growth: { mode: linear, fullAtTrash: 0, zeroAtTrash: 10 }

@@ -1,0 +1,16 @@
+# SONA: the survey code arrives as ?id=, and the credit link gets it back. The credit host is a
+# made-up name that the tests answer themselves.
+id: e2e-sona
+title: River commons (end-to-end, SONA)
+platform:
+  kind: sona
+  idParam: id
+  creditUrl: "https://sona.e2e.test/webstudy_credit.aspx?experiment_id=7&credit_token=e2etoken&survey_code={id}"
+conditions: { assign: fixed, list: [e2e-solo] }
+consent: content/e2e-consent.md
+steps: { consent: true, pre: false, instructions: false, quiz: false, practice: false, post: true }
+pay: { base: "1 course credit", waitingNote: "You receive your credit whether or not a group forms." }
+questions:
+  post:
+    - { id: notes, type: text, text: "Any notes?", required: false }
+waiting: { maxWaitSeconds: 60, readySeconds: 10, onShortfall: release }

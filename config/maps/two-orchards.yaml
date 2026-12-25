@@ -1,0 +1,14 @@
+# The open field split in two: each orchard grows only while its own river stays clean.
+# A grass path two cells wide (x 0..1) runs between the halves; players may cross it.
+id: two-orchards
+name: Two orchards
+bounds: { xMin: -27.45, xMax: 28.45, yMin: -14.45, yMax: 14.45 }
+cells:  { xMin: -27, xMax: 28, yMin: -14, yMax: 14 }
+orchards:
+  - { id: orchard-west, xMin: -27, xMax: -1, yMin: -14, yMax: 2, rivers: [river-west] }
+  - { id: orchard-east, xMin: 2,   xMax: 28, yMin: -14, yMax: 2, rivers: [river-east] }
+rivers:
+  - { id: river-west, xMin: -27, xMax: -1, yMin: 6, yMax: 14 }
+  - { id: river-east, xMin: 2,   xMax: 28, yMin: 6, yMax: 14 }
+walls: []
+starts: { mode: random, in: orchards }

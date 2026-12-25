@@ -1,0 +1,18 @@
+# For the cross-browser tests (tests/e2e/browsers): consent, then the waiting room, a one-seat
+# game and the done screen. No other steps, so a test reaches the game in a few seconds.
+id: xb-solo
+title: River commons (cross-browser test)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: XBDONE }
+    no_group:    { code: XBNOGROUP }
+    dropped:     { code: XBDROPPED }
+    failed_quiz: { code: XBQUIZ }
+    declined:    { code: XBDECLINED }
+conditions: { assign: fixed, list: [xb-solo] }
+device: { desktopOnly: true, minWidth: 900 }
+consent: content/consent-example.md
+pay: { base: "£1.00", bonusPerPoint: 0.01, currency: GBP, waitingNote: "You are paid for the time you wait." }
+steps: { consent: true, pre: false, instructions: false, quiz: false, practice: false, post: false }
+waiting: { maxWaitSeconds: 60, readySeconds: 15, onShortfall: release }

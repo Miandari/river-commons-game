@@ -1,0 +1,11 @@
+# Starvation plus punishment: anyone can freeze the nearest other player within 3 units for 3 seconds.
+id: punishment-freeze
+label: Starvation with a free freezing punishment
+punishment:
+  enabled: true
+  who: everyone
+  range: 3
+  cost: { points: 0, health: 0 }
+  effect: { points: 0, health: 0, freezeSeconds: 3 }
+  cooldownSeconds: 5
+  reveal: target

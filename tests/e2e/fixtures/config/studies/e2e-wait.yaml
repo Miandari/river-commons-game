@@ -1,0 +1,15 @@
+# The wait limit: an 8-second wait, then release.
+id: e2e-wait
+title: River commons (end-to-end, wait limit)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: WAITDONE }
+    no_group:    { code: WAITNOGROUP }
+    dropped:     { code: WAITDROPPED }
+    failed_quiz: { code: WAITQUIZ }
+    declined:    { code: WAITDECLINED }
+conditions: { assign: fixed, list: [e2e-wait] }
+steps: { consent: false, pre: false, instructions: false, quiz: false, practice: false, post: false }
+pay: { base: "£1.00", waitingNote: "You are paid for the time you wait." }
+waiting: { maxWaitSeconds: 8, readySeconds: 5, onShortfall: release }

@@ -1,0 +1,132 @@
+[
+ {
+  "id": "colour",
+  "text": "Which colour was your character?",
+  "required": true,
+  "page": 1,
+  "type": "single",
+  "choices": [
+   {
+    "value": "blue",
+    "label": "Blue"
+   },
+   {
+    "value": "yellow",
+    "label": "Yellow"
+   },
+   {
+    "value": "purple",
+    "label": "Purple"
+   },
+   {
+    "value": "teal",
+    "label": "Teal"
+   }
+  ]
+ },
+ {
+  "id": "keys",
+  "text": "Which keys did you use?",
+  "help": "Think of the whole game.",
+  "required": true,
+  "page": 1,
+  "type": "multi",
+  "choices": [
+   {
+    "value": "arrow_keys",
+    "label": "Arrow keys"
+   },
+   {
+    "value": "w_a_s_and_d",
+    "label": "W, A, S and D"
+   },
+   {
+    "value": "the_space_bar",
+    "label": "The space bar"
+   }
+  ],
+  "minPicks": 1,
+  "maxPicks": 2
+ },
+ {
+  "id": "agree",
+  "text": "The rules were clear.",
+  "required": true,
+  "page": 1,
+  "type": "likert",
+  "scale": 5,
+  "labels": [
+   "Strongly disagree",
+   "Strongly agree"
+  ],
+  "middle": "Neither"
+ },
+ {
+  "id": "calm",
+  "text": "How calm did you feel while playing?",
+  "required": true,
+  "page": 1,
+  "type": "likert",
+  "scale": 11,
+  "labels": [
+   "Not at all calm",
+   "Completely calm"
+  ],
+  "middle": "Halfway"
+ },
+ {
+  "id": "yes_no",
+  "text": "I would play again.",
+  "required": false,
+  "page": 1,
+  "type": "likert",
+  "scale": 2,
+  "labels": [
+   "No",
+   "Yes"
+  ]
+ },
+ {
+  "id": "share",
+  "text": "About how much of your time did you spend removing trash?",
+  "required": true,
+  "page": 1,
+  "type": "slider",
+  "min": 0,
+  "max": 100,
+  "step": 1,
+  "labels": [
+   "None of it",
+   "All of it"
+  ],
+  "unit": "%"
+ },
+ {
+  "id": "age",
+  "text": "How old are you?",
+  "required": true,
+  "page": 1,
+  "type": "number",
+  "min": 18,
+  "max": 100,
+  "integer": true,
+  "unit": "years"
+ },
+ {
+  "id": "nickname",
+  "text": "What should we call you in the results?",
+  "help": "A first name or a nickname.",
+  "required": false,
+  "page": 1,
+  "type": "text",
+  "long": false
+ },
+ {
+  "id": "decided",
+  "text": "How did you decide what to do in the game?",
+  "required": true,
+  "page": 2,
+  "type": "text",
+  "long": true
+ }
+]

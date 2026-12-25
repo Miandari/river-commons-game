@@ -1,0 +1,47 @@
+/* Design tokens (MK's design language). CONTRACT shared by every client part: use these variables,
+   never raw colours, outside the field canvas. Owned by the flow-screens agent from here on. */
+:root {
+  color-scheme: light dark;
+
+  --bg: #f6f6f7;
+  --text: #1e1c1f;
+  --quiet: #54515a;
+  --soft: #eaeaed;
+  --line: #dddce1;
+  /* Outlines that must be seen (buttons, inputs; at least 3:1 on --bg and --paper) and the line under the progress dots. */
+  --mid: #8b8892;
+  /* Surfaces a little lighter than the page: inputs, outlined buttons, cards. */
+  --paper: #ffffff;
+  --accent: #bc5a1c;
+  /* Text on a filled accent pill. */
+  --on-accent: #ffffff;
+
+  --font-head: 'Newsreader', Georgia, serif;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+
+  --radius: 12px;
+  --pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --measure: 36rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d0d10;
+    --text: #f7f6f9;
+    --quiet: #c6c4ce;
+    --soft: #26262e;
+    --line: #36363f;
+    --mid: #6d6b77;
+    --paper: #17171c;
+    --accent: #ff9552;
+    --on-accent: #0d0d10;
+  }
+}

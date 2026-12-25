@@ -1,0 +1,21 @@
+# For the waiting-room network tests (tests/e2e/net): Prolific, every optional step off, so a new
+# session starts at the waiting step; the test-short game; a wait limit long enough for the cuts.
+id: net-queue
+title: River commons (waiting test)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: NETQDONE }
+    no_group:    { code: NETQNOGROUP }
+    dropped:     { code: NETQDROPPED }
+    failed_quiz: { code: NETQQUIZ }
+    declined:    { code: NETQDECLINED }
+conditions: { assign: fixed, list: [test-short] }
+device: { desktopOnly: true, minWidth: 900 }
+consent: content/consent-example.md
+pay: { base: "£1.00", bonusPerPoint: 0.01, currency: GBP, waitingNote: "You are paid for the time you wait." }
+steps: { consent: false, pre: false, instructions: false, quiz: false, practice: false, post: false }
+questions: { pre: [], post: [] }
+quiz: { auto: true, attempts: 2 }
+practice: { durationSeconds: 10 }
+waiting: { maxWaitSeconds: 120, readySeconds: 10, onShortfall: release }

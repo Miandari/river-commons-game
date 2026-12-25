@@ -1,0 +1,14 @@
+# A lab: the researcher types the participant id on the start screen; nobody is sent anywhere.
+id: e2e-lab
+title: River commons (end-to-end, lab)
+platform:
+  kind: lab
+  idLabel: Participant ID
+conditions: { assign: fixed, list: [e2e-solo] }
+consent: content/e2e-consent.md
+steps: { consent: true, pre: false, instructions: false, quiz: false, practice: false, post: true }
+pay: { base: "$15.00", waitingNote: "You are paid for the time you wait." }
+questions:
+  post:
+    - { id: notes, type: text, text: "Any notes?", required: false }
+waiting: { maxWaitSeconds: 60, readySeconds: 10, onShortfall: release }

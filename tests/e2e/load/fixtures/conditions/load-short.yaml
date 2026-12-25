@@ -1,0 +1,6 @@
+# For a quick check of the load test itself (npm run load -- --study load-quick): the brief's
+# defaults with a 20-second round.
+id: load-short
+label: Brief defaults with a 20-second round, for checking the load test
+group: { size: 4, min: 3 }
+rounds: { count: 1, durationSeconds: 20, countdownSeconds: 5 }

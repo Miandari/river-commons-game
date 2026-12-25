@@ -1,0 +1,17 @@
+# The open field with a fence along the bank (two gaps, four units wide) and two rocks in the orchard.
+# Walls sit on cell edges (half-unit coordinates), so cells are either clear of a wall or not.
+id: inner-walls
+name: Fence and rocks
+bounds: { xMin: -27.45, xMax: 28.45, yMin: -14.45, yMax: 14.45 }
+cells:  { xMin: -27, xMax: 28, yMin: -14, yMax: 14 }
+orchards:
+  - { id: orchard, xMin: -27, xMax: 28, yMin: -14, yMax: 2 }
+rivers:
+  - { id: river,   xMin: -27, xMax: 28, yMin: 6,   yMax: 14 }
+walls:
+  - { xMin: -28.5, xMax: -12.5, yMin: 3.75, yMax: 4.25 }   # fence, west part
+  - { xMin: -8.5,  xMax: 8.5,   yMin: 3.75, yMax: 4.25 }   # fence, middle part
+  - { xMin: 12.5,  xMax: 29.5,  yMin: 3.75, yMax: 4.25 }   # fence, east part
+  - { xMin: -16.5, xMax: -13.5, yMin: -8.5, yMax: -5.5 }   # rock, west
+  - { xMin: 13.5,  xMax: 16.5,  yMin: -11.5, yMax: -8.5 }  # rock, east
+starts: { mode: random, in: orchards }

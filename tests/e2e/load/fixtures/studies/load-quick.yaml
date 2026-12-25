@@ -1,0 +1,31 @@
+# For checking the load test itself (npm run load -- --study load-quick): load-prolific with the
+# 20-second game of load-short.
+id: load-quick
+title: River commons (load test, short)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: LOADDONE }
+    no_group:    { code: LOADNOGROUP }
+    dropped:     { code: LOADDROPPED }
+    failed_quiz: { code: LOADQUIZ }
+    declined:    { code: LOADDECLINED }
+conditions: { assign: fixed, list: [load-short] }
+device: { desktopOnly: true, minWidth: 900 }
+consent: content/consent-example.md
+pay: { base: "£3.00", bonusPerPoint: 0.02, currency: GBP, waitingNote: "You are paid for the time you wait." }
+steps: { consent: true, pre: true, instructions: true, quiz: true, practice: true, post: true }
+questions:
+  pre:
+    - { id: age, type: number, text: "How old are you?", min: 18, max: 100, required: true }
+  post:
+    - id: easy
+      type: likert
+      text: "The game was easy to play."
+      scale: 5
+      labels: ["Strongly disagree", "Strongly agree"]
+      middle: Neither
+    - { id: strategy, type: text, text: "Describe what you tried to do.", long: true, required: false }
+quiz: { auto: true, attempts: 2 }
+practice: { durationSeconds: 60 }
+waiting: { maxWaitSeconds: 900, readySeconds: 15, onShortfall: release }

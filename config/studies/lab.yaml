@@ -1,0 +1,33 @@
+# A session in the lab: the researcher types each participant's id on the start screen, and
+# nobody is sent anywhere at the end. Both 2023 and 2024 rules, assigned in turn.
+id: lab
+title: River commons
+platform:
+  kind: lab
+  idLabel: Participant ID
+conditions: { assign: balanced, list: [starvation-2024, points-2023] }
+device: { desktopOnly: true, minWidth: 900 }
+consent: content/consent-example.md
+pay: { base: "$15.00", bonusPerPoint: 0.05, currency: CAD, waitingNote: "You are paid for the time you wait." }
+
+questions:
+  pre:
+    - { id: age, type: number, text: "How old are you?", min: 16, max: 100, unit: years }
+    - id: gender
+      type: single
+      text: "What is your gender?"
+      choices: [Woman, Man, Non-binary, Prefer to self-describe, Prefer not to say]
+    - { id: gender_self, type: text, text: "If you prefer to self-describe, you can do so here.", required: false }
+  post:
+    - { id: decided, type: text, long: true, text: "How did you decide what to do in the game?" }
+    - id: others_rely
+      type: likert
+      text: "I could rely on the other players."
+      scale: 7
+      labels: ["Strongly disagree", "Strongly agree"]
+    - { id: comments, type: text, long: true, text: "Is there anything else you would like to tell us?", required: false }
+
+quiz: { auto: true, attempts: 3 }
+practice: { durationSeconds: 60 }
+# Everyone is in the room, so wait longer before starting a smaller group.
+waiting: { maxWaitSeconds: 900, readySeconds: 30, onShortfall: start_smaller }

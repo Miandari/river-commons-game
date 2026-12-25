@@ -1,0 +1,5 @@
+# End-to-end tests of the platforms: one seat and a 6-second game.
+id: e2e-solo
+label: One seat, 6-second game, for end-to-end tests
+group: { size: 1, min: 1 }
+rounds: { durationSeconds: 6, countdownSeconds: 1 }

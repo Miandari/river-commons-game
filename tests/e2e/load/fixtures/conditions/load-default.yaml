@@ -1,0 +1,8 @@
+# For the load test (tests/e2e/load, SPEC 13 "Load"): the brief's defaults, the 2023 game plus the
+# 2024 starvation rule. Only the parts the load depends on are written out, with their default
+# values: four seats, one 5-minute round after a 5-second countdown, 30 ticks a second.
+id: load-default
+label: Brief defaults for the load test
+group: { size: 4, min: 3 }
+rounds: { count: 1, durationSeconds: 300, countdownSeconds: 5 }
+tickRate: 30

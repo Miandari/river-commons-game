@@ -1,0 +1,16 @@
+# The ready check: a 5-second check and a long wait limit, so a missed check leads to
+# "Are you still there?" and not to the end of the wait.
+id: e2e-ready
+title: River commons (end-to-end, ready check)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: READYDONE }
+    no_group:    { code: READYNOGROUP }
+    dropped:     { code: READYDROPPED }
+    failed_quiz: { code: READYQUIZ }
+    declined:    { code: READYDECLINED }
+conditions: { assign: fixed, list: [e2e-wait] }
+steps: { consent: false, pre: false, instructions: false, quiz: false, practice: false, post: false }
+pay: { base: "£1.00", waitingNote: "You are paid for the time you wait." }
+waiting: { maxWaitSeconds: 240, readySeconds: 5, onShortfall: release }
