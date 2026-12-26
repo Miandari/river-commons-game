@@ -9,9 +9,14 @@ import { z } from 'zod';
 
 export type NodeEnv = 'development' | 'production' | 'test';
 
+/** Which site this server is: the research server (studies) or the public play site (docs/PLAY.md). */
+export type SiteName = 'research' | 'play';
+
 export interface Env {
   nodeEnv: NodeEnv;
   production: boolean;
+  /** research (the default): the studies. play: the play site, from config/play/, with its own data. */
+  site: SiteName;
   port: number;
   /** Absolute. Holds the database and the archive. */
   dataDir: string;
@@ -61,6 +66,9 @@ export const DEFAULT_API_RATE_PER_MINUTE = 600;
  */
 export const DEFAULT_TRUST_PROXY = 'loopback, linklocal, uniquelocal';
 
+/** BACKUP_MINUTES on the research server when it is not set (the play site's is 0). */
+export const DEFAULT_BACKUP_MINUTES = 30;
+
 /** BACKUP_KEEP when it is not set. */
 export const DEFAULT_BACKUP_KEEP = 48;
 
@@ -76,8 +84,12 @@ const wholeNumber = (what: string, min: number, max: number) =>
     .min(min, `must be ${min} or more`)
     .max(max, `must be ${max} or less`);
 
+/** The play site makes no backups and uploads nothing: its data is not research data. */
+export const PLAY_NO_BACKUPS = 'The play site makes no backups and uploads nothing: leave GCS_BUCKET empty and BACKUP_MINUTES at 0 for it.';
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test'], { error: 'must be development, production or test' }).default('development'),
+  SITE: z.enum(['research', 'play'], { error: 'must be research or play' }).default('research'),
   PORT: wholeNumber('the port', 0, 65535).default(2567),
   DATA_DIR: z.string().optional(),
   ADMIN_TOKEN: z
@@ -95,7 +107,8 @@ const EnvSchema = z.object({
     .regex(/^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$/, 'must be a bucket name: small letters, digits, dots, - and _')
     .optional(),
   GCS_PREFIX: z.string().default(''),
-  BACKUP_MINUTES: z.coerce.number({ error: 'must be a number of minutes' }).min(0, 'must be 0 or more').default(30),
+  // Its default depends on SITE (30 for research, 0 for play), so it is filled in below.
+  BACKUP_MINUTES: z.coerce.number({ error: 'must be a number of minutes' }).min(0, 'must be 0 or more').optional(),
   DRAIN_SECONDS: wholeNumber('seconds', 0, 3600).default(360),
   API_RATE_PER_MINUTE: wholeNumber('requests', 1, 1_000_000).default(DEFAULT_API_RATE_PER_MINUTE),
   TRUST_PROXY: z
@@ -145,6 +158,10 @@ export function parseEnv(source: Readonly<Record<string, string | undefined>>, c
   if (production && !e.ADMIN_TOKEN) {
     return { ok: false, problems: [`ADMIN_TOKEN: is required when NODE_ENV is production (at least ${ADMIN_TOKEN_MIN} characters)`] };
   }
+  const play = e.SITE === 'play';
+  if (play && (e.GCS_BUCKET || (e.BACKUP_MINUTES ?? 0) > 0)) {
+    return { ok: false, problems: [`${e.GCS_BUCKET ? 'GCS_BUCKET' : 'BACKUP_MINUTES'}: ${PLAY_NO_BACKUPS}`] };
+  }
   const root = workspaceRoot(cwd);
   const path = (value: string | undefined, fallback: string) => (value ? resolve(cwd, value) : fallback);
   const dataDir = path(e.DATA_DIR, join(root, 'data'));
@@ -153,6 +170,7 @@ export function parseEnv(source: Readonly<Record<string, string | undefined>>, c
     env: {
       nodeEnv: e.NODE_ENV,
       production,
+      site: e.SITE,
       port: e.PORT,
       dataDir,
       dbFile: join(dataDir, DB_FILE_NAME),
@@ -163,7 +181,7 @@ export function parseEnv(source: Readonly<Record<string, string | undefined>>, c
       clientDir: path(e.CLIENT_DIR, join(root, 'apps', 'client', 'dist')),
       gcsBucket: e.GCS_BUCKET ?? null,
       gcsPrefix: e.GCS_PREFIX,
-      backupMinutes: e.BACKUP_MINUTES,
+      backupMinutes: e.BACKUP_MINUTES ?? (play ? 0 : DEFAULT_BACKUP_MINUTES),
       drainSeconds: e.DRAIN_SECONDS,
       apiRatePerMinute: e.API_RATE_PER_MINUTE,
       trustProxy: e.TRUST_PROXY,

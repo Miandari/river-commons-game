@@ -6,7 +6,7 @@ import { SettingsSchema, type MutableSettings, type SettingsInput } from './sche
 /** The fully expanded, validated and frozen settings of one condition. */
 export type Settings = DeepReadonly<MutableSettings>;
 export type { SettingsInput, BotSeatSettings, GrowthRule } from './schema.js';
-export { SettingsSchema, BotSeatSchema } from './schema.js';
+export { SettingsSchema, BotSeatSchema, BotParamsSchema, BOT_WAIT_STYLES, type BotWaitStyle } from './schema.js';
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 

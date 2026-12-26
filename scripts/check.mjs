@@ -4,19 +4,25 @@
 //   npm run check          type-check, the config check and every unit test (a few minutes)
 //   npm run check:look     build, then the look suites: a11y and the three browsers (about 17 minutes)
 //   npm run check:all      build, then every suite but the load test, and the replay of every game
-//                          the suites played (about 30 minutes)
-//   npm run smoke          build, start a fresh server from the build, and smoke-test it with two
-//                          scripted participants (under a minute)
-//   npm run smoke -- --url https://your.domain [--play]
+//                          the suites played (about 35 minutes)
+//   npm run smoke          build, start a fresh server from the build and smoke-test it with two
+//                          scripted participants, then the same for a play site with one scripted
+//                          game (about a minute)
+//   npm run smoke -- --url https://your.domain [--study <id>] [--play]
+//   npm run smoke -- --url https://play.your.domain --play-site [--solo]
 //                          the smoke test of a server that is already running (docs/DEPLOY.md)
 //
 // Options, after `--`:
 //   --out <dir>      where the logs, screenshots and data go (default: a new temporary folder)
 //   --ports <first>  run every server on the ten ports from <first> (default: each suite's own:
-//                    integrity tests 2641, flows 2620, net 2630, browsers 2651, a11y 2660, smoke any free)
+//                    integrity tests 2641, flows 2620, play 2690, net 2630, browsers 2651 and their
+//                    play sites 2694, a11y 2660 and its play site 2697, smoke any free)
 //   --only <a,b>     run only these steps of the suite; --skip <a,b> leaves steps out
 //   --quiet          write the steps' output to their logs only
 //   --list           print the steps of the suite and stop
+//
+// E2E_RESEARCH_ONLY=1 in the environment runs the a11y and browsers steps without their play sites
+// and play tests, for checking the studies' screens alone (with --skip play under check:all).
 //
 // Each step's output goes to <out>/logs/<step>.log (and to the terminal unless --quiet). A step
 // that fails does not stop the others, except that nothing needing the build runs after a failed
@@ -24,6 +30,7 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -59,6 +66,18 @@ export const STEPS = {
       ...(ports === null ? {} : { E2E_PORT_BASE: String(ports), E2E_PORT_COUNT: '10' }),
     }),
   },
+  play: {
+    what: 'the play site in Chromium, against the build: computer players, friends, its limits, and kept apart from the studies',
+    needsBuild: true,
+    cmd: ['npx', 'playwright', 'test', '-c', 'tests/e2e/play'],
+    env: ({ out, ports }) => ({
+      E2E_TMP_DIR: join(out, 'play', 'tmp'),
+      E2E_OUTPUT_DIR: join(out, 'play', 'results'),
+      // Keeps every test's data folder, for the replay step.
+      E2E_KEEP: '1',
+      ...(ports === null ? {} : { PLAY_PORT_BASE: String(ports), PLAY_PORT_COUNT: '10' }),
+    }),
+  },
   net: {
     what: 'network chaos through a proxy: delays, cuts and stalls',
     needsBuild: true,
@@ -70,7 +89,7 @@ export const STEPS = {
     }),
   },
   browsers: {
-    what: 'the whole flow in Chromium, Firefox and WebKit, with screenshots side by side',
+    what: 'the whole flow and the play site in Chromium, Firefox and WebKit, with screenshots side by side',
     needsBuild: true,
     cmd: ['npx', 'playwright', 'test', '-c', 'tests/e2e/browsers/playwright.config.ts'],
     env: ({ out, ports }) => ({
@@ -81,13 +100,13 @@ export const STEPS = {
     shows: ({ out }) => join(out, 'browsers', 'compare', 'index.html'),
   },
   a11y: {
-    what: 'keyboard, contrast and every screen state at four sizes, light and dark',
+    what: 'keyboard, contrast and every screen state of the studies and the play site at four sizes, light and dark',
     needsBuild: true,
     cmd: ['npx', 'playwright', 'test', '-c', 'tests/e2e/a11y'],
     env: ({ out, ports }) => ({ A11Y_OUT: join(out, 'a11y'), ...(ports === null ? {} : { A11Y_PORT: String(ports) }) }),
     shows: ({ out }) => join(out, 'a11y'),
   },
-  smoke: { what: 'a fresh server from the build, smoke-tested with two scripted participants', needsBuild: true, run: smokeLocal },
+  smoke: { what: 'a fresh server and a fresh play site from the build, smoke-tested with scripted players', needsBuild: true, run: smokeLocal },
   replay: { what: 'replay every game the steps above played, from its database', run: replayAll },
 };
 
@@ -95,7 +114,7 @@ export const STEPS = {
 export const SUITES = {
   check: ['typecheck', 'validate', 'unit', 'e2e-unit', 'tools'],
   look: ['build', 'a11y', 'browsers'],
-  all: ['typecheck', 'validate', 'unit', 'e2e-unit', 'tools', 'build', 'flows', 'net', 'browsers', 'a11y', 'smoke', 'replay'],
+  all: ['typecheck', 'validate', 'unit', 'e2e-unit', 'tools', 'build', 'flows', 'play', 'net', 'browsers', 'a11y', 'smoke', 'replay'],
   smoke: ['build', 'smoke', 'replay'],
 };
 
@@ -115,7 +134,11 @@ export function readCommandLine(argv) {
         skip: { type: 'string' },
         quiet: { type: 'boolean', default: false },
         list: { type: 'boolean', default: false },
+        // The smoke test of a running server takes these too (tests/e2e/smoke/run.ts): named here so
+        // that their values are read as values, not as a second suite.
         url: { type: 'string' },
+        study: { type: 'string' },
+        config: { type: 'string' },
       },
       strict: false,
     });
@@ -225,29 +248,45 @@ function runCommand(cmd, env, log, quiet, cwd = REPO) {
 const running = new Set();
 
 /**
- * Starts the production server from the build with a fresh data folder, runs the smoke test with
- * two scripted participants against it, and stops it.
+ * Starts the production server from the build with a fresh data folder and runs the smoke test with
+ * two scripted participants against it; then a play site (SITE=play, the shipped config/play/) with
+ * its own data folder and the play site's smoke test with one scripted game. Stops each after.
  */
 async function smokeLocal(context, log) {
-  const dir = join(context.out, 'smoke');
+  const research = await smokeServer(context, log, { name: 'research', port: context.ports ?? 0, args: ['--play'] });
+  // A play site needs its address before it starts (PUBLIC_URL, for its Content-Security-Policy).
+  const playPort = context.ports === null ? await freePort() : context.ports + 1;
+  const play = await smokeServer(context, log, {
+    name: 'play',
+    port: playPort,
+    args: ['--play-site', '--solo'],
+    env: { SITE: 'play', PUBLIC_URL: `http://localhost:${playPort}` },
+  });
+  return research === 0 && play === 0 ? 0 : 1;
+}
+
+/** One server from the build in <out>/smoke/<name>, smoke-tested with `args`, then stopped. Returns 0 when both went well. */
+async function smokeServer(context, log, { name, port, args, env: extra = {} }) {
+  const dir = join(context.out, 'smoke', name);
   const dataDir = join(dir, 'data');
   mkdirSync(dataDir, { recursive: true });
   const token = randomBytes(24).toString('hex');
   const env = {
     NODE_ENV: 'production',
-    PORT: String(context.ports ?? 0),
+    PORT: String(port),
     DATA_DIR: dataDir,
     CONFIG_DIR: join(REPO, 'config'),
     CLIENT_DIR: join(REPO, 'apps', 'client', 'dist'),
     ADMIN_TOKEN: token,
     BACKUP_MINUTES: '0',
     DRAIN_SECONDS: '5',
+    ...extra,
   };
   const serverLog = createWriteStream(join(dir, 'server.log'));
   const server = spawn('node', ['--enable-source-maps', 'apps/server/dist/index.js'], { cwd: REPO, env: { ...process.env, ...env, GCS_BUCKET: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
   running.add(server);
   const exited = new Promise((done) => server.on('close', (code) => done(code)));
-  const port = await new Promise((done) => {
+  const listening = await new Promise((done) => {
     let seen = '';
     const timer = setTimeout(() => done(null), 60_000);
     const read = (chunk) => {
@@ -266,22 +305,34 @@ async function smokeLocal(context, log) {
       done(null);
     });
   });
-  log.write(`server log: ${join(dir, 'server.log')}\n`);
-  if (port === null) {
-    log.write('The server did not start within a minute; see its log.\n');
+  log.write(`${name} server log: ${join(dir, 'server.log')}\n`);
+  if (listening === null) {
+    log.write(`The ${name} server did not start within a minute; see its log.\n`);
     server.kill('SIGKILL');
     return 1;
   }
-  log.write(`server on port ${port}, data in ${dataDir}\n`);
-  const code = await runCommand(['npm', 'run', 'smoke', '-w', '@river/e2e', '--', '--url', `http://localhost:${port}`, '--play'], { SMOKE_ADMIN_TOKEN: token }, log, context.quiet);
+  log.write(`${name} server on port ${listening}, data in ${dataDir}\n`);
+  const code = await runCommand(['npm', 'run', 'smoke', '-w', '@river/e2e', '--', '--url', `http://localhost:${listening}`, ...args], { SMOKE_ADMIN_TOKEN: token }, log, context.quiet);
   server.kill('SIGTERM');
   const timer = setTimeout(() => server.kill('SIGKILL'), 30_000);
   const stopped = await exited;
   clearTimeout(timer);
   running.delete(server);
   serverLog.end();
-  log.write(`server stopped with ${stopped}\n`);
+  log.write(`${name} server stopped with ${stopped}\n`);
   return code === 0 && stopped === 0 ? 0 : 1;
+}
+
+/** A port nothing listens on now (the system picks it). */
+function freePort() {
+  return new Promise((done, fail) => {
+    const probe = createServer();
+    probe.once('error', fail);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => done(port));
+    });
+  });
 }
 
 /** Runs the replay checker on every data folder the earlier steps left in the output folder. */

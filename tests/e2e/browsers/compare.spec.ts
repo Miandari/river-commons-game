@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test';
 import { decodePng, differingShare } from './support/png.js';
 import { SCHEMES, type Box, type Layout, type Scheme, type Snapshot } from './support/screens.js';
 import { BROWSERS, outDir, type BrowserName } from './support/servers.js';
+import { comparableWords, digits } from './support/words.js';
 
 /** How far a box may move or grow between engines before it counts as a difference (CSS px). */
 const PLACE_TOLERANCE = 12;
@@ -44,15 +45,17 @@ function readSnapshots(browser: BrowserName): Map<string, Snapshot> {
 const far = (a: Box, b: Box) => Math.abs(a.x - b.x) > PLACE_TOLERANCE || Math.abs(a.y - b.y) > PLACE_TOLERANCE || Math.abs(a.width - b.width) > PLACE_TOLERANCE || Math.abs(a.height - b.height) > HEIGHT_TOLERANCE;
 const showBox = (b: Box) => `${b.x},${b.y} ${b.width}x${b.height}`;
 
-/** Counts and times differ from moment to moment (seconds left, minutes waited), so digits are left out. */
-const words = (text: string) => text.replace(/\d+/g, '#');
 /** Chromium quotes font names with spaces in computed styles, the others do not. */
 const family = (value: string) => value.replace(/["']/g, '');
 
-/** What differs in `other`'s layout from Chromium's on one screen. */
-function compareLayouts(base: Layout, other: Layout, animated: boolean): string[] {
+/**
+ * What differs in `other`'s layout from Chromium's on the screen `key`. A screen whose words vary
+ * between runs (a game's result) is compared by its layout only. Words are compared with their
+ * digits left out (support/words.ts).
+ */
+function compareLayouts(key: string, base: Layout, other: Layout, animated: boolean, varies = false): string[] {
   const out: string[] = [];
-  if ((base.h1?.text ?? '') !== (other.h1?.text ?? '')) out.push(`heading "${other.h1?.text}" instead of "${base.h1?.text}"`);
+  if (!varies && (base.h1?.text ?? '') !== (other.h1?.text ?? '')) out.push(`heading "${other.h1?.text}" instead of "${base.h1?.text}"`);
   if (base.h1 && other.h1) {
     if (base.h1.lines !== other.h1.lines) out.push(`heading on ${other.h1.lines} lines instead of ${base.h1.lines}`);
     if (far(base.h1.box, other.h1.box)) out.push(`heading at ${showBox(other.h1.box)} instead of ${showBox(base.h1.box)}`);
@@ -62,8 +65,8 @@ function compareLayouts(base: Layout, other: Layout, animated: boolean): string[
   // Headless Chromium starts with notifications denied (Firefox and WebKit with "default"), so only
   // they offer the notification button in the waiting room; that is the test browser, not the app.
   const buttonsOf = (layout: Layout) => layout.buttons.filter((b) => b.text !== NOTIFY);
-  const baseButtons = words(buttonsOf(base).map((b) => b.text).join(' | '));
-  const otherButtons = words(buttonsOf(other).map((b) => b.text).join(' | '));
+  const baseButtons = digits(buttonsOf(base).map((b) => b.text).join(' | '));
+  const otherButtons = digits(buttonsOf(other).map((b) => b.text).join(' | '));
   // With the notification button in one and not the other, what comes below it moves by its height.
   const notifyDiffers = base.buttons.some((b) => b.text === NOTIFY) !== other.buttons.some((b) => b.text === NOTIFY);
   if (baseButtons !== otherButtons) out.push(`buttons [${otherButtons}] instead of [${baseButtons}]`);
@@ -85,7 +88,7 @@ function compareLayouts(base: Layout, other: Layout, animated: boolean): string[
   });
   for (const c of other.covered) out.push(`"${c.text}" covered by ${c.by}`);
   for (const o of other.overflowing) out.push(`field ${showBox(o.canvas)} outside its box ${showBox(o.container)}`);
-  if (!animated && words(base.text) !== words(other.text)) out.push('the words on the page differ');
+  if (!animated && !varies && comparableWords(key, base.text) !== comparableWords(key, other.text)) out.push('the words on the page differ');
   return out;
 }
 
@@ -111,13 +114,13 @@ test('every screen side by side, and layouts as in Chromium', async ({ page }) =
         continue;
       }
       for (const scheme of SCHEMES) {
-        for (const what of compareLayouts(chromium.layouts[scheme], other.layouts[scheme], chromium.animated)) differences.push({ screen: key, scheme, browser, what });
+        for (const what of compareLayouts(key, chromium.layouts[scheme], other.layouts[scheme], chromium.animated, chromium.varies)) differences.push({ screen: key, scheme, browser, what });
         const a = join(outDir(), 'shots', 'chromium', `${key}-${scheme}.png`);
         const b = join(outDir(), 'shots', browser, `${key}-${scheme}.png`);
         if (existsSync(a) && existsSync(b)) {
           const share = differingShare(decodePng(readFileSync(a)), decodePng(readFileSync(b)));
           (pixels[`${key}-${scheme}`] ??= {})[browser] = Math.round(share * 10_000) / 10_000;
-          if (!chromium.animated && share > PIXEL_TOLERANCE) differences.push({ screen: key, scheme, browser, what: `${(share * 100).toFixed(1)}% of pixels differ` });
+          if (!chromium.animated && !chromium.varies && share > PIXEL_TOLERANCE) differences.push({ screen: key, scheme, browser, what: `${(share * 100).toFixed(1)}% of pixels differ` });
         }
       }
     }

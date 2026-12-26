@@ -59,7 +59,8 @@ function announce(server: RunningServer, env: Env, log: Logger): void {
   log.info(`River commons server ${codeVersion()} listening on port ${server.port}`);
   log.info(`Config: ${env.configDir}`);
   log.info(`Data: ${env.dbFile}`);
-  for (const id of server.deps.catalog.studyIds()) log.info(`Study link for ${id}: ${studyLink(base, server.deps.catalog.requireStudy(id).study)}`);
+  if (env.site === 'play') log.info(`Play site: ${base}/`);
+  else for (const id of server.deps.catalog.studyIds()) log.info(`Study link for ${id}: ${studyLink(base, server.deps.catalog.requireStudy(id).study)}`);
   log.info(`Admin pages: ${base}/admin`);
   if (env.adminTokenGenerated) log.info(`Admin token for this run: ${env.adminToken} (set ADMIN_TOKEN to choose one)`);
 }

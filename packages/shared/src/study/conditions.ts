@@ -23,13 +23,30 @@ import type { Study } from './schema.js';
 /** The longest countdown a practice round gets, whatever the condition's. */
 const PRACTICE_COUNTDOWN_SECONDS = 3;
 
-/** The practice round's rules: the condition's, for one round with the practice bots, played in the browser. */
-export function practiceSettings(study: Study, condition: Settings): Settings {
-  return expandSettings(practiceInput(study, condition));
+/** A practice round: how long it lasts and its computer players (seats 2, 3 and so on). */
+export interface PracticeBlock {
+  readonly durationSeconds: number;
+  readonly bots: Study['practice']['bots'];
 }
 
-function practiceInput(study: Study, condition: Settings): SettingsInput {
-  const bots = study.practice.bots;
+/** The practice round's rules: the condition's, for one round with the practice bots, played in the browser. */
+export function practiceSettings(study: Study, condition: Settings): Settings {
+  return practiceRules(study.practice, condition);
+}
+
+/** A practice round's rules from its block (a study's `practice`, or the play file's) and a condition's settings. */
+export function practiceRules(practice: PracticeBlock, condition: Settings): Settings {
+  return expandSettings(practiceInput(practice, condition));
+}
+
+/** Problems with a practice round under a condition, in plain words (empty when it fits). */
+export function practiceProblems(practice: PracticeBlock, condition: ConditionRules): string[] {
+  const checked = checkSettings(practiceInput(practice, condition.settings));
+  return checked.ok ? checkReferences(checked.value, condition.map) : checked.problems;
+}
+
+function practiceInput(practice: PracticeBlock, condition: Settings): SettingsInput {
+  const bots = practice.bots;
   const size = 1 + bots.length;
   const p = condition.punishment;
   const changes: SettingsInput = {
@@ -38,7 +55,7 @@ function practiceInput(study: Study, condition: Settings): SettingsInput {
     group: { size, min: size },
     rounds: {
       count: 1,
-      durationSeconds: study.practice.durationSeconds,
+      durationSeconds: practice.durationSeconds,
       countdownSeconds: Math.min(PRACTICE_COUNTDOWN_SECONDS, condition.rounds.countdownSeconds),
       breakSeconds: 0,
     },
@@ -123,9 +140,7 @@ export function checkStudyConditions(study: Study, conditions: ReadonlyMap<strin
       problems.push(`group ${where}: every seat is a computer player, so nobody could join this condition`);
       continue;
     }
-    const practice = checkSettings(practiceInput(study, condition.settings));
-    const practiceProblems = practice.ok ? checkReferences(practice.value, condition.map) : practice.problems;
-    for (const p of practiceProblems) problems.push(`practice ${where}: the practice round does not fit: ${p}`);
+    for (const p of practiceProblems(study.practice, condition)) problems.push(`practice ${where}: the practice round does not fit: ${p}`);
     if (study.steps.instructions) {
       const instructions = studyInstructions(study, condition);
       for (const page of instructions.pages) seenPages.add(page.id);

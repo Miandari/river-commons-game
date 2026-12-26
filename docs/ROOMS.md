@@ -4,7 +4,7 @@ The queue and game rooms of `@river/server` (SPEC 9 and 10). They run on the Col
 
 | file | what |
 |---|---|
-| `index.ts` | `registerRooms(gameServer, deps)`: defines `ROOMS.queue` and `ROOMS.game`, starts the queues, returns `{ drain(seconds) }` |
+| `index.ts` | `registerRooms(gameServer, deps)`: defines `ROOMS.queue` and `ROOMS.game`, starts the queues, returns `{ drain(seconds) }`. `defineGameRoom(gameServer, deps)` defines the game room alone, with its launcher and registry; the play site uses it with its lobby room instead of the queue (below) |
 | `queue/queue.ts` | `Queue`: one study and condition's queue, as plain logic on the time it is given |
 | `queue/service.ts` | `QueueService`: every queue in the process, kept in step with the sessions at the waiting step |
 | `queue/room.ts` | `QueueRoom`: the waiting browsers' connections |
@@ -180,6 +180,65 @@ Game room to browser:
 
 `notice { kind: 'server_restarting' }` is in the protocol but not sent: a drain lets games finish instead.
 
+## The lobby room (the play site)
+
+On the play site (`SITE=play`, `docs/PLAY.md`) there is no queue: friends meet in a lobby, and the
+game room is the same as above. `LobbyRoom` (`src/play/lobby-room.ts`, `ROOMS.lobby`) is the queue
+room's twin. The browser joins with `joinOrCreate(ROOMS.lobby, { token, tab })` (`JoinOptions`,
+with the visitor token); `onAuth` calls `play.forLobby(token, tab)`, which refuses an unknown
+visitor (`no_session`), an old tab (`taken_over`) and a visitor in no friends' lobby (`no_lobby`).
+The lobby comes from the visitor, never from anything the browser says. Every instance hands its
+connections to the one `PlayService` as `LobbyLink { tab, send, close(notice?) }`.
+
+- A dropped connection may reconnect for 20 seconds (`LOBBY_RECONNECT_SECONDS`); the tab is checked
+  again on a reconnection. The browser also joins again by itself.
+- On each attach (a join or a reconnection) the member gets the lobby view and, when seated in the
+  running game, `started` again. A newer connection for the same member closes the older one with
+  `notice { kind: 'taken_over' }` and code 4000, as does a takeover by another tab.
+- Every message is checked with its schema (`LOBBY_CLIENT_SCHEMAS`) and a token bucket per
+  connection and type: `name` 1 a second (a burst of 3), `options` and `ready` 2, `start`,
+  `remove` and `allow` 1. Anything malformed, unknown, not allowed or too fast is dropped without
+  closing the connection. Colyseus closes a connection over 20 messages a second.
+- Every hook and message handler runs in a guard that logs an error and never throws.
+
+| browser to lobby | payload | who |
+|---|---|---|
+| `name` | `{ name }` (64 characters at most before normalising; one that fails `normalizeName` is dropped) | any member |
+| `ready` | `{ ready }` | any member but the creator |
+| `options` | `LobbyOptions` | the creator, between games; `size` never below the members present |
+| `start` | `{}` | the creator |
+| `remove` | `{ seat }` (the seat in the view) | the creator, for a member not playing the running game |
+| `allow` | `{ id }` (from `LobbyView.removed`) | the creator |
+
+| lobby to browser | payload | when |
+|---|---|---|
+| `lobby` | `LobbyView` | on joining and on every change |
+| `beat` | `{}` | every 2 seconds |
+| `started` | `{ game, token, rules, players, seatNote? }` | to each member seated in a new game, and again on attach while seated; `seatNote` ("You play as B this game.") when their letter is not their lobby place's |
+| `start_refused` | `{ why, message }` (`busy`, `closed`, `too_few`, `failed`, `restarting`) | to everyone, after a Start that could not start |
+| `result` | `{ result }` (`PlayResult`, `you` set for each) | to every member connected, when a game is over |
+| `notice` | `{ kind: 'taken_over' }` | before the close, when another tab took over |
+| `closed` | `{ why, message }` (`idle`, `expired`, `empty`, `restarting`, `removed`) | before the close, when the lobby closes or this member was removed |
+
+**Games nobody plays.** Every 5 seconds the play site reads the seats of its running games
+(`RunningGame.activity()`: whether a connection holds each person's seat, the server time of the
+last key press the game took from it, and whether the person is out of health). An open
+connection alone is not playing. A play game in which no person has pressed a key for 60 seconds
+(counted from its start) is stopped with `interrupt('room_closed', 'nobody was playing for a
+minute')` and `play_games.ended_early` `abandoned`; a connected person who ran out of health
+counts as playing, since they are watching. This uses an existing reason and changes nothing for
+anyone. A game counts toward the play site's `limits.games` for its first 10 seconds, and then
+while a person plays in it and for 20 seconds after. In a solo game, "Leave the game" stops it at
+once the same way (`ended_early` `left`); in a friends' game the seat plays on to the end, as when
+anyone closes the tab, until no seated person holds the game any more, which stops it at once
+too. The research rooms never stop a game for this: a research game everyone left runs to its
+end, and `activity()` is read only by the play site.
+
+**Lobbies that count.** A lobby counts toward `limits.lobbies` and `perAddress.lobbies` only once
+someone has joined its lobby room; one nobody joins closes after 25 seconds without a word, and
+its code is not retired. Codes are retired for 24 hours only when someone besides the maker
+joined (at most 200,000 kept).
+
 ## The `connections` table
 
 | place | kinds |
@@ -203,7 +262,10 @@ Game room to browser:
 | away before `dropped` | more than 15 s at the end | `DROPPED_AFTER_AWAY_SECONDS` |
 | game room open after the end | until no person is connected or may still reconnect, at most 15 s | `LINGER_AFTER_END_MS` |
 | presses, pings, visibility | 20, 5 and 10 a second per seat | `game/match.ts` |
-| messages before Colyseus closes a connection | 100 a second (game), 20 (queue) | |
+| messages before Colyseus closes a connection | 100 a second (game), 20 (queue, lobby) | |
+| lobby reconnection window (play site) | 20 s | `play/lobby-room.ts` |
+| lobby beat, member removed when away, seated only if away at most | 2 s, 2 minutes, 15 s | `PLAY_TIMING` in `play/service.ts` |
+| play game stopped when nobody is connected, counted as played after the last person left | 60 s, 20 s | `PLAY_TIMING` |
 
 ## Choices made where the spec left room
 

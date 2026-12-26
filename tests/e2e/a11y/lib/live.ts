@@ -62,3 +62,8 @@ export async function takeLiveEvents(page: Page): Promise<LiveEvent[]> {
     return log.splice(0, log.length);
   });
 }
+
+/** The events noted so far, left in place for takeLiveEvents (the end of a test still sees them). */
+export async function peekLiveEvents(page: Page): Promise<LiveEvent[]> {
+  return page.evaluate(() => [...((window as unknown as { __a11yLive?: LiveEvent[] }).__a11yLive ?? [])]);
+}

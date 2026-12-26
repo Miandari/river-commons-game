@@ -1,0 +1,8 @@
+# The play site's "with health" rules for the end-to-end tests: as config/play/conditions/play-health.yaml,
+# but a 20-second game after a 3-second countdown, with oranges on the field from the start.
+id: e2e-play-health
+label: Play site end-to-end tests, with health, 20 seconds
+group: { size: 4, min: 2 }
+rounds: { durationSeconds: 20, countdownSeconds: 3 }
+oranges: { initial: 30 }
+bots: { disclose: true, coordinate: true }

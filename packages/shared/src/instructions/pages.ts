@@ -78,6 +78,7 @@ function players(s: Settings, options: InstructionOptions): string {
 /** Only with bots.disclose, which is also when a computer player's label says "(computer)". */
 function computerPlayers(s: Settings, options: InstructionOptions): string | null {
   if (!s.bots.disclose) return null;
+  if (options.computers !== undefined && options.computers > 0) return chosenComputers(s, options, options.computers);
   const bots = s.bots.seats.length;
   const fill = options.botsMayFill ? 'If not enough people join, computer players take the empty places.' : null;
   if (bots === 0) return fill ? `${fill} Their labels say (computer).` : null;
@@ -85,6 +86,20 @@ function computerPlayers(s: Settings, options: InstructionOptions): string | nul
   const of = min === max ? `of the ${num(max)} players` : 'of the players';
   const which = bots === 1 ? `One ${of} is a computer player. Its label says (computer).` : `${num(bots)} ${of} are computer players. Their labels say (computer).`;
   return fill ? `${which} ${fill.replace('computer players take', 'computer players also take')}` : which;
+}
+
+/** The play site's computer players, counted among the others: "The others are computer players." */
+function chosenComputers(s: Settings, options: InstructionOptions, computers: number): string {
+  const { max } = options.players ?? { min: s.group.size, max: s.group.size };
+  const others = max - 1;
+  const one = computers === 1;
+  const which =
+    computers >= others
+      ? others === 1
+        ? 'The other player is a computer player.'
+        : 'The others are computer players.'
+      : `${num(computers)} of the others ${one ? 'is a computer player' : 'are computer players'}.`;
+  return `${which} ${one ? 'Its label says' : 'Their labels say'} (computer).`;
 }
 
 function moving({ map }: PageContext): Text {

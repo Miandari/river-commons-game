@@ -24,6 +24,9 @@ export interface IdError {
   detail: string;
 }
 
+/** Where a participant's ids come from: the study link, a researcher typing them, or nowhere (the play site). */
+export type IdSource = 'link' | 'typed' | 'none';
+
 export type IdsResult = { ok: true; ids: ParticipantIds } | { ok: false; errors: IdError[] };
 
 /** Where a participant goes at the end. */
@@ -45,8 +48,8 @@ export interface PlatformAdapter<C extends { readonly kind: string } = { readonl
   readonly kind: C['kind'];
   /** The `platform:` block of a study file for this platform. */
   readonly schema: z.ZodType;
-  /** Whether ids come in the study link or are typed by a researcher on the start screen. */
-  readonly idSource: 'link' | 'typed';
+  /** Whether ids come in the study link, are typed by a researcher on the start screen, or there are none (play). */
+  readonly idSource: IdSource;
   /** The name participants know the platform by, or null when it has none. */
   displayName(config: C): string | null;
   /** The link parameters ids are read from, the participant id first. */

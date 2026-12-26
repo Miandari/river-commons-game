@@ -54,7 +54,9 @@ src/game/
                      punish.ts (what a key press that reached someone is said as), points.css
   game.css
 src/sound/           index.tsx (the contract: sound, MuteToggle), synth.ts (WebAudio voices)
-src/net/liveness.ts  a link that goes silent without closing (used by the game and the waiting room)
+src/net/liveness.ts  a link that goes silent without closing (used by the game, the waiting room and the play site's lobby)
+src/play/            the play site's page (play.html, docs/PLAY.md); like the flow screens it uses only
+                     src/field/index.tsx and src/sound/index.tsx
 dev/                 field.html + field.tsx (harness), field-sim-server.ts, field-fixtures.ts
 test/field/          unit tests (no Pixi)
 ```
@@ -106,6 +108,25 @@ Production build, before and after (raw / gzipped, kB):
 | Colyseus (`client-*.js`) | in the entry | 173 / 54 |
 | admin (`admin-*.js`, `/admin` only) | in the entry | 50 / 15 |
 | entry CSS | 37 / 7 | 22 / 5 (admin 11 / 3 and field 4 / 1 come with their chunks) |
+| play page entry (`play-*.js`, `play.html`, the play site only; built on its own, see below) | none | 487 / 152, CSS 28 / 6 |
+
+The play site's page (`play.html`, `src/play/main.tsx`) is a second Vite build into the same
+`dist/` (`npm run build` runs `vite build && vite build --mode play`; the second adds its files and
+keeps the first's). Built apart, the two pages share no chunk: with both as inputs of one build,
+the bundler moved everything they have in common into a chunk that both load, and the studies'
+first download grew from 455 to 483 kB (raw) for code only the play page uses (the instruction
+builder and its demo recorder). The two sites never share a browser cache, so nothing is lost by
+building them apart. `test/play/entries.test.ts` checks that nothing the studies' entry imports
+reaches `src/play/`. With the play site in, the studies' entry is 455.6 / 143.0 kB (455.3 / 142.9
+before: the shared `screens/InstructionPages.tsx` and `net/api.ts`'s `requestJson`), and the
+field's chunk 594.2 / 172.7 kB (593.6 / 172.5 before: the HUD's names and "Leave the game"). On
+26 December, after the play site's growth note, out line and seat note, the field's chunk is
+596.8 / 173.7 kB and the studies' entry 456.4 / 143.3 kB (it holds none of that code; the
+difference came with `@river/shared`). After the play site's name, credit, starting oranges and
+the held growth note (later on 26 December), the field's chunk is 597.0 / 173.7 kB in the studies'
+build (597.8 / 174.1 kB in the play page's) and the studies' entry 458.1 / 143.9 kB, again from
+`@river/shared` (the play file's new fields, their defaults and checks), not from play code. The
+play page loads the field's chunk after its fonts too: its first page shows the orchard picture.
 
 ## The renderer
 
@@ -154,6 +175,17 @@ Four sources exist: `NetGame` (live game and spectator), `LocalGame` (practice, 
   free for 20 frames, so labels do not flicker; a character that jumps (a new round, a demo starting
   over) starts afresh. Only when every side covers someone is a label drawn at 60%. Labels are
   0.82 units high (about 20 CSS px on a laptop-sized field), within 16 and 24 px.
+- **The play site's labels** (`playLabels` on `GameScreen`, `PracticeScreen`, `Demo`,
+  `OrchardPicture` and `FieldCanvas`, then `StageOptions.playLabels` and `PlayerLayer`; the studies
+  never set it, so their field is as it was). The own character has one tag, "You, A" (bold, as
+  You), above it first (`ONE_TAG_SIDES`: above, below, right, left), in the top layer, and no
+  letter tag; one label to place where two crowded each other. And `placeLabels(..., further)`:
+  when every side covers something, each side is tried again moved along it, past the character's
+  corner (by half the label's length along that side and the character's radius), either way, then
+  out by the label's height, straight and either way along (`NUDGES`); the first free place wins,
+  the least covered one when none is, and a moved label keeps its place, as a moved side does,
+  until its first free place has been free for 20 frames. While a side is free it places labels
+  exactly as the studies' labels do.
 - **Hot path.** Items and effects are pooled; per-frame code reuses objects and arrays (no closures,
   no string building; labels are baked once per text). With 4 players and 56 items at 1920 x 1080
   and density 2 the stage's own work is 0.05 to 0.14 ms a frame (worst 0.4 ms), frames are a steady
@@ -475,7 +507,10 @@ may use it and is not out. Players' colours outside the canvas (the HUD, the res
 `ui/PlayerDot`: a 16 px ball drawn like the characters, with a soft highlight, the darker side, a
 thin light rim inside a firm outline (dark on a light page, light on a dark one) and a little
 shadow, so the near-white seat reads as a filled colour and not as an empty circle. The others' list is headed "Others' points" (or health, or trash removed) with one
-number each, beside the rest; when each has several values it reads in words ("B 2 points, health
+number each, beside the rest; when every other player (two or more) is a disclosed computer player
+it is headed "Computer players' points" and the chips leave out "(computer)", which each chip's
+accessible name still says (with health and three "(computer)" chips the bar took two rows at
+1280 px, and pushed the field down by about 55 px); when each has several values it reads in words ("B 2 points, health
 30, 0 removed") on a row of its own, so the sound and end buttons never wrap. The sound toggle says
 what a press does ("Turn sound off"), as on the flow screens, and has the same size and centre line
 as the end button. The HUD store re-renders only when something shown changes. Over the field: the
@@ -511,13 +546,41 @@ labels showed through the result before.
   round alone). Disclosed computer players read "B (computer)" in the result's rows and the HUD's
   chips (visible text and accessible name), as on the field (`isBot` in the public view, which is
   true only with `bots.disclose`).
+- **The play site** gives `GameScreen` six optional props that studies leave out, so a study's
+  game is as before. `names` (seat to name, from the game's `players`) puts each person's name
+  after their letter in the HUD's list of others and the result card's rows, in a `<bdi>` so a
+  right-to-left name does not reorder the line; in a chip it is cut at 9em with an ellipsis, the
+  whole name in its title and its accessible name ("Player B, Kim: 3 points"). The field keeps the
+  letters (its labels are short by design). `continueLabel` is the result card's button ("See what
+  each player did", "See the results"). `leave` adds "Leave the game" to the end of the bar, as
+  underlined text beside the sound toggle; a press closes the room's connection first and then
+  calls it, once. `outLeave` (with `leave`) puts a button with its words at the end of the
+  out-of-health line ("You ran out of health. You can watch until the game ends. See the results
+  now"), alone with computer players, where leaving shows the result at once; the line lets clicks
+  through to the field and only its button takes them. `growthNote` says in the quiet line, while
+  the game is in play and no orchard can grow an orange because of the trash in the rivers that
+  feed it (`hud/model.ts` `growthStopped`, the engine's own count and `growthLimit`): "The oranges
+  have stopped growing. The river holds more than 5 pieces of trash." (the number from
+  `oranges.growth.maxTrash`; "too much trash" for the linear rule; never with `always`). It is the
+  quietest line: being out, a key press that reached someone and a freeze come first. It shows
+  once the oranges have been stopped for a second of game time (`GROWTH_NOTE_HOLD_SECONDS` in
+  `hud/store.ts`), so trash at the limit for a moment does not make it blink, and goes as soon as
+  they can grow. The live region says it each time it comes back, never at every state; it has
+  no motion, so reduced motion changes nothing. `PracticeScreenProps.growthNote` does the same in
+  the practice round (the play site's, where nobody else takes trash out). `playLabels` is the
+  play site's labels (Layers, above). `startNote` goes on the countdown's line after the keys,
+  in the text colour, and in the live region ("You play as B this game.", a friends' game where a
+  member plays under another letter than their lobby place's). `GameScreenProps.config` is
+  `Pick<PublicStudyConfig, 'condition' | 'audio'>` and `PracticeScreenProps.config` adds
+  `'practice'`, so the play page passes its rules without a study config.
 `HealthBar` is shared with the instruction demos. Labels in the bar, the quiet line and the footer
 are 16 px, like everything else (they were 14 and 15).
 
 The game and practice screens are a `main` landmark with one visually hidden `h1` ("The game",
 "Practice round"), which takes focus when the screen starts (the button that started it has gone),
 and the tab's title names the screen ("The game: The orchard game"; the flow screens' `Title` does
-the same). The cards and the quiet line are not live regions themselves: each is put on the page
+the same; on the play site the site is the play file's name, "The game: Clean Up", from
+`SiteTitleContext`). The cards and the quiet line are not live regions themselves: each is put on the page
 with its words, and screen readers often skip a region inserted with its text. Each screen keeps
 one `role="status"` line mounted the whole time and puts in it what the card or line now shown
 says, once: the break as "Round 1 is over. You have 3 points." without the seconds that tick on the
@@ -537,6 +600,15 @@ each voice, master volume 0.6. The audio context is made on the first user gestu
 page (or on `unlock()`); the mute choice is kept in `localStorage` (`river.sound.muted`). With
 `configure({ enabled: false })` nothing is made and nothing plays, and `MuteToggle` renders nothing.
 
+A sound plays only while the context runs. Game sounds that come while it does not are dropped,
+since they make sense only at that moment. The two announcements wait: `play('ready', { lateMs })`
+plays once the context runs, if that is within `lateMs` (the waiting screen gives the ready check's
+seconds, the play site the 6 seconds its tab title shows "Your game is starting"). A context that a
+gesture asked to start and that is still suspended 3 seconds later (`STUCK_MS`) counts as stuck:
+the next gesture closes it and makes a new one, at most 3 times a page. Firefox shows why: when it
+cannot start its audio output, the context stays suspended and `resume()` never settles. Once, on a
+busy machine, no sound played on a page after a reload, in the cross-browser flow test.
+
 ## Demos and the waiting picture
 
 `Demo` plays a `DemoScene` with `createDemoGame` and `demoInputs` in a `LocalGame`, loops after
@@ -550,8 +622,17 @@ the press: before, the key cap lit, two pale rings flashed and B walked on, so t
 that nothing happens. Each demo says what it shows as its text alternative
 (by `scene.shows`, for example "An example: your character walks into an orange and eats it."), and
 "Pause the example" under it stops it (it would otherwise move for as long as the page is open;
-WCAG 2.2.2). `OrchardPicture` is a quiet scene of its own (no players; a few oranges grow
-in and later go, a little trash comes and goes) at 20 frames a second, still with reduced motion.
+WCAG 2.2.2). `OrchardPicture` is a quiet scene of its own (a few oranges grow in and later go, a
+little trash comes and goes) at 20 frames a second, still with reduced motion. On the waiting
+screen it has no players. The play site's first page and keyboard page pass `players: 4`: four
+characters stand still in it (they blink), yours in the orchard with its ring and its one tag "You,
+A" (`playLabels`), one computer player in the river and two in the orchard, labelled "B
+(computer)" and so on, and nothing grows within a few cells of them or their labels; the text
+alternative names them. `labels={false}` leaves the labels out (the link preview card,
+`apps/client/dev/preview.tsx`; docs/PLAY.md, "Link previews"). On a phone or
+tablet `pixi/stage.ts` takes Pixi's accessibility system out before any stage is made: it put an
+empty off-screen button into the page ("select to enable accessibility for this content"), and
+nothing on the field is made accessible through it (studies never draw a field there).
 
 ## Dev harness
 

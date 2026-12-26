@@ -1,0 +1,53 @@
+# config/play/play.yaml: the play site (docs/PLAY.md). Every field is shown at its default;
+# change what you need and restart the play site. docs/CONFIG.md, "The play site", says what each does.
+name: Clean Up                # the first page's heading, every tab's title, the phone page and link previews
+description: "A short game in your browser: eat oranges in an orchard, and take trash out of the river so that they keep growing."   # one sentence for link previews
+credit:                       # one quiet line on the first page, or null; link.text is a part of text that links
+  text: "Clean Up was first made at DeepMind to study cooperation between AI agents. This version is for people, and its code is open."
+  link: { text: "its code is open", url: "https://github.com/Miandari/river-commons-game" }
+notice:                       # shown on the landing page (section 8); {keepDays} is data.keepDays
+  title: What is recorded
+  body:
+    - "Each game is recorded: every key press and everything that happens on the field, so the game can be played back."
+    - "This page keeps a random id in your browser so that you can get back to your game. It does not ask who you are."
+    - "A name you type in a group of friends is shown only to the players in that group. It is not saved."
+    - "Games are kept for {keepDays} days to check that the site works. They are not used for research."
+  link: { text: "About this project", url: "https://miandari.dev/#clean-up-game" }   # or null
+rules:                        # the first is the default
+  - { id: points, condition: play-points, label: Points, description: "Eat oranges to score points. Nobody runs out." }
+  - { id: health, condition: play-health, label: With health, description: "Your health falls every second and an orange fills it up again. At 0 you are out for the rest of the game." }
+kinds:                        # the computer players a group is made of
+  people_like:  { label: People-like, about: "Goes to the river and leaves it at random, as often as people did in a 2023 study.", bot: { policy: human_like, params: { wait: edge } }, hungerBelow: 10 }
+  eater:        { label: Eater, about: "Only eats oranges. It never takes out trash.", bot: { policy: greedy, params: { wait: edge } } }
+  helper:       { label: Helper, about: "Takes out trash whenever there is some, and eats when the river is clean.", bot: { policy: cleaner, params: { wait: edge } }, hungerBelow: 15 }
+  fixer:        { label: Last-minute fixer, about: "Takes out trash only when one more piece would stop the oranges, and only if nobody else is in the river.", bot: { policy: step_in_early, params: { wait: edge } }, hungerBelow: 10 }
+  late_cleaner: { label: Late cleaner, about: "Eats until the oranges have stopped growing and are all gone, then takes out trash.", bot: { policy: wait_for_failure, params: { wait: edge } }, hungerBelow: 10 }
+solo:
+  presets:                    # in the order shown; the first is the default; each fills every seat but the person's
+    - { id: people_like, label: People-like, description: "They come and go from the river as often as people did in a 2023 study.", seats: [people_like, people_like, people_like] }
+    - { id: eaters, label: Only eaters, description: "They only eat oranges. The oranges soon stop growing unless you take out trash.", seats: [eater, eater, eater] }
+    - { id: helpers, label: Helpers, description: "They take out trash whenever there is some.", seats: [helper, helper, helper] }
+    - { id: fixers, label: Last-minute fixers, description: "They take out trash only just before the oranges would stop growing.", seats: [fixer, fixer, fixer] }
+    - { id: mixed, label: Mixed, description: "A people-like player, an eater and a helper.", seats: [people_like, eater, helper] }
+    - { id: surprise, label: Surprise me, description: "Three computer players picked at random. You find out after the game.", surprise: [people_like, eater, helper, fixer, late_cleaner] }
+friends:
+  sizes: [4, 3, 2]            # players in a game, people and computer players; the first is the default
+  fill: [people_like, helpers, eaters, mixed, surprise]   # presets that can fill empty places; the first is the default
+instructions:
+  pages: [field, moving, oranges, trash, growth, others, health, out, screen]   # page ids (docs/CONFIG.md); health and out show only with health
+  overrides: {}               # as a study's instructions.overrides
+practice: { durationSeconds: 45, bots: [] }
+device: { minWidth: 900 }     # play always needs a computer
+audio: { enabled: true }
+limits:
+  games: 10                   # play games running at once with a person playing (a key press in the last minute), or started in the last 10 s
+  allGames: 15                # play games running at once, counting those nobody plays any more
+  lobbies: 500                # friends lobbies open at once, counted once someone has joined its lobby connection
+  loopDelayMs: 40             # no new play game while the play site's event loop is this late (p99 over 10 s)
+  minFreeMegabytes: 5000      # no new play game while the disk has less free space than this
+  perAddress: { games: 3, lobbies: 8, lobbiesPerHour: 20, startsPerHour: 60, codeTries: 200, wrongCodes: 10, newVisitorsPerHour: 100 }
+  lobbyIdleMinutes: 30        # a lobby with no game started for this long closes
+  lobbyHours: 3               # a lobby closes this long after it was made (after its game, if one runs)
+data:
+  keepDays: 30                # a play game keeps its full record this long (section 6)
+  keepGames: 3000             # and at most this many games keep their full record (about 1.2 MB each)

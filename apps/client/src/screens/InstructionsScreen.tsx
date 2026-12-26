@@ -3,11 +3,10 @@
 // spent on each page recorded.
 import { useEffect, useRef, useState } from 'react';
 import { PAGE_IDS, type AnswerProblem, type PageTime, type StepName } from '@river/shared';
-import { Demo, OrchardPicture } from '../field/index.js';
 import { useDraft, useShownAt } from '../session/memory.js';
 import { Button } from '../ui/Button.js';
-import { usePageVisible } from '../ui/hooks.js';
-import { Page, Title } from '../ui/Page.js';
+import { Page } from '../ui/Page.js';
+import { InstructionPages } from './InstructionPages.js';
 import type { StepScreenProps } from './types.js';
 
 interface Draft {
@@ -31,7 +30,6 @@ export function InstructionsScreen({ session, submit }: StepScreenProps<'instruc
   const at = Math.min(Math.max(draft.page, 0), Math.max(pages.length - 1, 0));
   const page = pages[at];
   const last = at >= pages.length - 1;
-  const visible = usePageVisible();
   const pageShownAt = useRef(Date.now());
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<AnswerProblem[]>([]);
@@ -56,39 +54,25 @@ export function InstructionsScreen({ session, submit }: StepScreenProps<'instruc
     setProblems(result.ok ? [] : result.problems);
   };
 
-  // The page about the field has no demo; the field itself answers its words.
-  const showsField = page?.id === 'field' && !page.demo;
   const after = config.steps[config.steps.indexOf('instructions') + 1];
   const finishLabel = (after && NEXT_LABELS[after]) ?? 'Continue';
 
   return (
     <Page steps={config.steps} step="instructions">
-      <Title>{page?.title ?? 'Instructions'}</Title>
-      <div className="screen-body">
-        {page?.body.map((paragraph) => (
-          <p key={paragraph} className="lead">
-            {paragraph}
-          </p>
-        ))}
-      </div>
-      {page?.demo && (
-        <div className="demo">
-          <Demo key={page.id} scene={page.demo} settings={config.condition.settings} playing={visible} />
-        </div>
-      )}
-      {showsField && (
-        <div className="field-picture">
-          <OrchardPicture map={config.condition.map} settings={config.condition.settings} />
-        </div>
-      )}
-      <div className="form-problems" role="status">
-        {problems.map((p) => (
-          <p key={p.message} className="problem">
-            {p.message}
-          </p>
-        ))}
-      </div>
-      <div className={page?.demo || showsField ? 'actions actions--after-picture' : 'actions'}>
+      <InstructionPages
+        pages={pages}
+        at={at}
+        condition={config.condition}
+        between={
+          <div className="form-problems" role="status">
+            {problems.map((p) => (
+              <p key={p.message} className="problem">
+                {p.message}
+              </p>
+            ))}
+          </div>
+        }
+      >
         {at > 0 && (
           <Button disabled={busy} onClick={() => go(at - 1)}>
             Back
@@ -104,7 +88,7 @@ export function InstructionsScreen({ session, submit }: StepScreenProps<'instruc
           </Button>
         )}
         {pages.length > 1 && <p className="actions-note page-count">{`Page ${at + 1} of ${pages.length}`}</p>}
-      </div>
+      </InstructionPages>
     </Page>
   );
 }

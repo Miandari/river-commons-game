@@ -1,6 +1,6 @@
 // The archives and uploads tables (migration 200). Every change made here is counted, so the
 // backups can tell whether anything but this bookkeeping changed since the last backup.
-import type { Sqlite } from '../db/index.js';
+import { hasTable, type Sqlite } from '../db/index.js';
 
 export type UploadKind = 'archive' | 'backup';
 /** conflict: the bucket already held an object of that name that this server did not write (migration 201). */
@@ -97,8 +97,10 @@ export class ArchiveTables {
       INSERT INTO archives (game_id, dir, events, positions, bytes, written_at) VALUES (@gameId, @dir, @events, @positions, @bytes, @writtenAt)
       ON CONFLICT (game_id) DO UPDATE SET dir = excluded.dir, events = excluded.events, positions = excluded.positions,
         bytes = excluded.bytes, written_at = excluded.written_at`);
+    // On the play site, a pruned game has no rows and no bundle on purpose: it is never archived again.
+    const pruned = hasTable(sqlite, 'play_games') ? ' AND id NOT IN (SELECT game_id FROM play_games WHERE pruned_at IS NOT NULL)' : '';
     this.unarchivedStmt = sqlite
-      .prepare<[], string>(`SELECT id FROM games WHERE status != 'running' AND id NOT IN (SELECT game_id FROM archives) ORDER BY created_at, id`)
+      .prepare<[], string>(`SELECT id FROM games WHERE status != 'running' AND id NOT IN (SELECT game_id FROM archives)${pruned} ORDER BY created_at, id`)
       .pluck();
     this.archivedIdsStmt = sqlite.prepare<[], string>('SELECT game_id FROM archives ORDER BY written_at, game_id').pluck();
     // Asking again for an object that is already done changes nothing; one that went missing is tried again.

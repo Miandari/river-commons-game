@@ -10,6 +10,8 @@ test-results/
 playwright-report/
 coverage/
 .DS_Store
+# Partial copies some editors and sync tools leave while saving (.!12345!file)
+.!*
 reference/river_sim
 *.tsbuildinfo
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { analyze, steadyWindow, windowNumbers, type Inputs, type ServerSecond } from '../analyze.js';
+import { analyze, playNumbers, steadyWindow, windowNumbers, type Inputs, type PlayInputs, type ServerSecond } from '../analyze.js';
+import type { PlayClientResult } from '../play-client.js';
 import { Histogram } from '../stats.js';
 
 const MB = 1024 * 1024;
@@ -92,5 +93,67 @@ describe('the load report', () => {
     const report = analyze(inputs(growing));
     expect(report.targets.memoryFlat.heapSlopeMbPerMin).toBeCloseTo(6, 0);
     expect(report.targets.memoryFlat.pass).toBe(false);
+  });
+});
+
+describe('the play site in the load report', () => {
+  const visitor = (index: number, change: Partial<PlayClientResult> = {}): PlayClientResult => ({
+    index,
+    role: 'eater',
+    gameId: `play-${index}`,
+    refused: null,
+    endReason: 'time',
+    resultEndReason: 'time',
+    secondsPlayed: 180,
+    states: 5400,
+    missingTicks: 0,
+    gapMaxMs: 40,
+    presses: 200,
+    http: { calls: 4, statuses: { '200': 4 } },
+    errors: [],
+    times: { open: 0, game: 1, firstState: 2, end: 3, result: 4 },
+    ...change,
+  });
+  const play = (results: PlayClientResult[], server: ServerSecond[] = [], problems: string[] = []): PlayInputs => ({
+    clients: 3,
+    rules: 'points',
+    preset: 'people_like',
+    shipped: { games: 10, allGames: 15, loopDelayMs: 40 },
+    gameSeconds: 185,
+    results,
+    stateGapUs: hist([33_000, 34_000, 120_000]),
+    server,
+    db: { games: results.length, byStatus: { 'ended/time': results.length } },
+    problems,
+    warnings: [],
+  });
+
+  it('passes when every visitor played a whole game and got its result, with a clean log', () => {
+    const numbers = playNumbers(play([visitor(0), visitor(1), visitor(2)]));
+    expect(numbers.target).toEqual({ clients: 3, withResult: 3, problems: 0, pass: true });
+    expect(numbers.clientSide.statesOver100Ms).toBe(1);
+    expect(numbers.server).toBeNull();
+  });
+
+  it('fails a refused visitor, a game that ended early, a missing visitor or a problem in the log', () => {
+    expect(playNumbers(play([visitor(0), visitor(1), visitor(2, { refused: 'site', endReason: null, resultEndReason: null })])).target.pass).toBe(false);
+    expect(playNumbers(play([visitor(0), visitor(1), visitor(2, { resultEndReason: 'abandoned' })])).target.pass).toBe(false);
+    expect(playNumbers(play([visitor(0), visitor(1)])).target.pass).toBe(false);
+    expect(playNumbers(play([visitor(0), visitor(1), visitor(2)], [], ['error  something'])).target.pass).toBe(false);
+    expect(playNumbers(play([visitor(0), visitor(1), visitor(2, { refused: 'site' })])).games.refused).toEqual({ site: 1 });
+  });
+
+  it('counts the seconds whose event-loop delay would have tripped the guard', () => {
+    const slow = (i: number, p99: number) => ({ ...second(i, 3), loopDelayMs: { p50: 1, p99, max: p99 + 5, mean: 2 } });
+    const numbers = playNumbers(play([visitor(0), visitor(1), visitor(2)], [slow(0, 10), slow(1, 45), slow(2, 60), { ...second(3, 0) }]));
+    expect(numbers.server).toMatchObject({ seconds: 3, secondsOverLoopGuard: 2 });
+    expect(numbers.games.mostAtOnce).toBe(3);
+  });
+
+  it('adds the play target to the run only when the play site ran', () => {
+    expect('playDone' in analyze(inputs(ramp())).targets).toBe(false);
+    const withPlay = analyze({ ...inputs(ramp()), play: play([visitor(0), visitor(1), visitor(2)]) });
+    expect(withPlay.targets).toMatchObject({ playDone: { pass: true } });
+    expect(withPlay.play?.clients).toBe(3);
   });
 });

@@ -9,13 +9,13 @@ import './points.css';
 import { clockText, points, type HudModel, type OtherShown } from './model.js';
 import type { PointsChange } from './punish.js';
 
-/** "Player B: 3 points, health 21, 2 pieces of trash removed", for screen readers. */
-function describeOther(o: OtherShown): string {
+/** "Player B: 3 points, health 21, 2 pieces of trash removed" ("Player B, Kim: ..." with a name), for screen readers. */
+function describeOther(o: OtherShown, name: string | undefined): string {
   const parts: string[] = [];
   if (o.score !== undefined) parts.push(points(o.score));
   if (o.health) parts.push(`health ${o.health.value}`);
   if (o.cleaned !== undefined) parts.push(`${o.cleaned} ${o.cleaned === 1 ? 'piece' : 'pieces'} of trash removed`);
-  return `Player ${o.letter}${o.computer ? ' (computer)' : ''}: ${parts.join(', ')}`;
+  return `Player ${o.letter}${name ? `, ${name}` : ''}${o.computer ? ' (computer)' : ''}: ${parts.join(', ')}`;
 }
 
 export interface HudBarProps {
@@ -25,11 +25,13 @@ export interface HudBarProps {
   seat: number | null;
   /** A change to the own points just now (a key press that reached someone), floated beside them for a moment. */
   pointsChange?: PointsChange | null;
-  /** Extra controls at the end of the bar (End practice). */
+  /** People's names by seat, shown after their letters in the list of others. */
+  names?: Readonly<Record<number, string>>;
+  /** Extra controls at the end of the bar (End practice, Leave the game). */
   children?: ReactNode;
 }
 
-export function HudBar({ model, settings, seat, pointsChange = null, children }: HudBarProps) {
+export function HudBar({ model, settings, seat, pointsChange = null, names, children }: HudBarProps) {
   const timer = model ? timeLeft(model, settings) : null;
   const you = model?.you ?? null;
   return (
@@ -69,7 +71,7 @@ export function HudBar({ model, settings, seat, pointsChange = null, children }:
           {you.cleaned !== undefined && <Stat label="Trash removed" value={String(you.cleaned)} />}
         </div>
       )}
-      {model && model.others.length > 0 && <Others others={model.others} />}
+      {model && model.others.length > 0 && <Others others={model.others} names={names} />}
       <div className="rc-hud-group rc-hud-end">
         {model?.punish && (
           <div className={`rc-key${model.punish.readyInSeconds === 0 ? ' rc-key-ready' : ''}`}>
@@ -115,22 +117,35 @@ function otherValues(o: OtherShown, mixed: boolean): string {
   return parts.join(', ');
 }
 
-function Others({ others }: { others: readonly OtherShown[] }) {
+/** The list's heading: whose values, and which. When every other player is a disclosed computer player, it says so once instead of on each chip. */
+export function othersLabel(others: readonly OtherShown[]): { label: string; computers: boolean } {
   const scores = others.some((o) => o.score !== undefined);
   const health = others.some((o) => o.health);
   const cleaned = others.some((o) => o.cleaned !== undefined);
   const mixed = [scores, health, cleaned].filter(Boolean).length > 1;
-  const label = mixed ? 'Others' : scores ? "Others' points" : health ? "Others' health" : "Others' trash removed";
+  const computers = others.length > 1 && others.every((o) => o.computer);
+  const whose = computers ? 'Computer players' : 'Others';
+  return { label: mixed ? whose : `${whose}' ${scores ? 'points' : health ? 'health' : 'trash removed'}`, computers };
+}
+
+function Others({ others, names }: { others: readonly OtherShown[]; names: Readonly<Record<number, string>> | undefined }) {
+  const mixed = [others.some((o) => o.score !== undefined), others.some((o) => o.health), others.some((o) => o.cleaned !== undefined)].filter(Boolean).length > 1;
+  const { label, computers } = othersLabel(others);
   return (
     // With several values each, the list takes a row of its own under the rest.
     <div className={`rc-stat rc-hud-others${mixed ? ' rc-hud-others-row' : ''}`}>
       <span className="rc-stat-label">{label}</span>
       <div className="rc-others">
         {others.map((o) => (
-          <span className="rc-chip" key={o.seat} aria-label={describeOther(o)}>
+          <span className="rc-chip" key={o.seat} aria-label={describeOther(o, names?.[o.seat])}>
             <Dot seat={o.seat} />
             <span className="rc-letter">{o.letter}</span>
-            {o.computer && <span className="rc-chip-note">(computer)</span>}
+            {names?.[o.seat] && (
+              <bdi className="rc-chip-name" title={names[o.seat]}>
+                {names[o.seat]}
+              </bdi>
+            )}
+            {o.computer && !computers && <span className="rc-chip-note">(computer)</span>}
             <span>{otherValues(o, mixed)}</span>
           </span>
         ))}

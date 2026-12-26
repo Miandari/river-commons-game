@@ -154,12 +154,41 @@ function instrument(options: ParticipantOptions): string {
     delete window.AudioContext;
     delete window.webkitAudioContext;
   }
+  // Each audio context with what happened to it, so a sound that did not play can be explained.
+  const now = () => Math.round(performance.now());
+  const activated = () => (navigator.userActivation ? navigator.userActivation.hasBeenActive : null);
+  xb.audioErrors = [];
   for (const name of ['AudioContext', 'webkitAudioContext']) {
     const Original = window[name];
     if (typeof Original !== 'function') continue;
     window[name] = class extends Original {
-      constructor(...args) { super(...args); xb.audio.push({ via: name, context: this }); }
-      createOscillator() { xb.oscillators++; return super.createOscillator(); }
+      constructor(...args) {
+        try {
+          super(...args);
+        } catch (error) {
+          xb.audioErrors.push({ at: now(), error: String(error) });
+          throw error;
+        }
+        const entry = { via: name, context: this, at: now(), activated: activated(), states: [{ state: this.state, at: now() }], resumes: [], oscillators: 0, firstPlayed: null, lastPlayed: null };
+        xb.audio.push(entry);
+        this.addEventListener('statechange', () => entry.states.push({ state: this.state, at: now() }));
+        this.__xbEntry = entry;
+      }
+      resume() {
+        const call = { at: now(), activated: activated(), outcome: 'pending' };
+        this.__xbEntry.resumes.push(call);
+        const settled = super.resume();
+        settled.then(() => (call.outcome = 'resolved @' + now()), (error) => (call.outcome = 'rejected: ' + error));
+        return settled;
+      }
+      createOscillator() {
+        xb.oscillators++;
+        const entry = this.__xbEntry;
+        entry.oscillators++;
+        entry.firstPlayed ??= now();
+        entry.lastPlayed = now();
+        return super.createOscillator();
+      }
     };
   }
   const clipboardMode = ${JSON.stringify(clipboard)};
@@ -273,21 +302,53 @@ export function unexpectedConsole(person: Participant): ConsoleLine[] {
   });
 }
 
+/** An audio context the page made, and what happened to it (times in ms of the page's clock). */
+export interface AudioRecord {
+  via: string;
+  state: string;
+  at: number;
+  /** Whether the page had had a user gesture when the context was made (null: the browser cannot say). */
+  activated: boolean | null;
+  states: Array<{ state: string; at: number }>;
+  resumes: Array<{ at: number; activated: boolean | null; outcome: string }>;
+  oscillators: number;
+  firstPlayed: number | null;
+  lastPlayed: number | null;
+}
+
 export interface PageRecord {
   csp: CspViolation[];
-  audio: Array<{ via: string; state: string }>;
+  audio: AudioRecord[];
+  /** Audio contexts the browser refused to make. */
+  audioErrors: Array<{ at: number; error: string }>;
+  /** The page's clock (performance.now) when the record was read. */
+  clock: number;
   oscillators: number;
   keys: Array<{ code: string; prevented: boolean; target: string; at: number }>;
   copied: string[];
 }
 
+/** The audio contexts of a page in one line each, for a report or a failure message. */
+export function audioSummary(record: Pick<PageRecord, 'audio' | 'audioErrors' | 'clock'>): string[] {
+  const lines = record.audio.map((a) => {
+    const states = a.states.map((s) => `${s.state}@${s.at}`).join(' ');
+    const resumes = a.resumes.map((r) => `@${r.at}${r.activated === null ? '' : r.activated ? ' after a gesture' : ' before any gesture'} ${r.outcome}`).join('; ');
+    const played = a.oscillators ? `${a.oscillators} oscillators, ${a.firstPlayed} to ${a.lastPlayed}` : 'no oscillators';
+    return `${a.via} made @${a.at}${a.activated === null ? '' : a.activated ? ' after a gesture' : ' before any gesture'}, now ${a.state}; states ${states}; resume() ${resumes || 'never'}; ${played}`;
+  });
+  return [...lines, ...record.audioErrors.map((e) => `refused @${e.at}: ${e.error}`), `page clock now ${record.clock}`];
+}
+
 /** What the page script has recorded so far in this page (a reload starts afresh). */
 export async function pageRecord(page: Page): Promise<PageRecord> {
   return page.evaluate(() => {
-    const xb = (window as unknown as { __xb: { csp: PageRecord['csp']; audio: Array<{ via: string; context: AudioContext }>; oscillators: number; keys: PageRecord['keys']; copied: string[] } }).__xb;
+    type Kept = Omit<AudioRecord, 'state'> & { context: AudioContext };
+    const xb = (window as unknown as { __xb: { csp: PageRecord['csp']; audio: Kept[]; audioErrors: PageRecord['audioErrors']; oscillators: number; keys: PageRecord['keys']; copied: string[] } }).__xb;
     return {
       csp: xb.csp,
-      audio: xb.audio.map((a) => ({ via: a.via, state: a.context.state as string })),
+      audio: xb.audio.map(({ context, ...kept }) => ({ ...kept, state: context.state as string, states: [...kept.states], resumes: kept.resumes.map((r) => ({ ...r })) })),
+      audioErrors: xb.audioErrors,
+      clock: Math.round(performance.now()),
       oscillators: xb.oscillators,
       keys: xb.keys,
       copied: xb.copied,

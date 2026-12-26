@@ -4,6 +4,7 @@
 // missed ticks, memory flat. Pure, tested in analyze.test.ts.
 import type { DriverDone, DriverSecond } from './driver.js';
 import type { ParticipantResult } from './participant.js';
+import type { PlayClientResult } from './play-client.js';
 import { countAbove, merge, percentile, slope, summarize, type SparseHist, type Summary } from './stats.js';
 
 export interface MemoryNumbers {
@@ -96,8 +97,26 @@ export interface BackupSample {
   taking: boolean;
 }
 
+/** The play site run beside the research server (`--play <n>`): its clients, its own metrics and its database. */
+export interface PlayInputs {
+  clients: number;
+  rules: string;
+  preset: string;
+  /** The play file's own limits (the load test raises them so that every client gets a game). */
+  shipped: { games: number; allGames: number; loopDelayMs: number };
+  gameSeconds: number;
+  results: PlayClientResult[];
+  stateGapUs: SparseHist;
+  /** The play site's per-second metrics (empty with the dist bundle). */
+  server: ServerSecond[];
+  db: { games: number; byStatus: Record<string, number> } | null;
+  problems: string[];
+  warnings: string[];
+}
+
 export interface Inputs {
   run: RunInfo;
+  play?: PlayInputs;
   backups?: BackupSample[];
   server: ServerSecond[];
   gc: GcLine[];
@@ -342,6 +361,64 @@ export function dbNumbers(db: DbStats, gameSeconds: number) {
   };
 }
 
+/**
+ * The play site's part of the report: did every visitor get a game and its result, how its own
+ * ticks and event loop did, and in how many seconds the loop-delay guard (limits.loopDelayMs) would
+ * have refused new games had the load test not raised it.
+ */
+export function playNumbers(play: PlayInputs) {
+  const count = (values: readonly (string | null)[]) => {
+    const out: Record<string, number> = {};
+    for (const v of values) out[String(v)] = (out[String(v)] ?? 0) + 1;
+    return out;
+  };
+  const results = play.results;
+  const running = play.server.filter((l) => l.games > 0);
+  const w = windowNumbers(running);
+  const withResult = results.filter((r) => r.resultEndReason === 'time').length;
+  const refused = results.filter((r) => r.refused !== null);
+  const overGuard = running.filter((l) => (l.loopDelayMs?.p99 ?? 0) > play.shipped.loopDelayMs).length;
+  return {
+    clients: play.clients,
+    rules: play.rules,
+    preset: play.preset,
+    gameSeconds: play.gameSeconds,
+    shipped: play.shipped,
+    games: { mostAtOnce: w.gamesMax, endReasons: count(results.map((r) => r.endReason)), resultEndReasons: count(results.map((r) => r.resultEndReason)), refused: count(refused.map((r) => r.refused)) },
+    withErrors: results.filter((r) => r.errors.length > 0).length,
+    errors: count(results.flatMap((r) => r.errors.map((e) => e.replace(/\d+ ms/g, 'N ms').replace(/[a-zA-Z0-9_-]{9,}/g, 'ID').slice(0, 120)))),
+    clientSide: {
+      stateGap: summarize(play.stateGapUs),
+      statesOver100Ms: countAbove(play.stateGapUs, 100_000),
+      missingTicks: results.reduce((s, r) => s + r.missingTicks, 0),
+      httpStatuses: results.reduce<Record<string, number>>((out, r) => {
+        for (const [k, v] of Object.entries(r.http.statuses)) out[k] = (out[k] ?? 0) + v;
+        return out;
+      }, {}),
+    },
+    server: running.length
+      ? {
+          seconds: running.length,
+          tick: w.tick,
+          lateTicks: w.lateTicks,
+          lateTicksBusy: w.lateTicksBusy,
+          loopDelayMs: w.loopDelayMs,
+          secondsOverLoopGuard: overGuard,
+          cpuPercent: w.cpuPercent,
+          rssPeakMb: r1(max(play.server.map((l) => l.mem.rss)) / MB),
+        }
+      : null,
+    db: play.db,
+    log: { problems: play.problems.slice(0, 20), problemCount: play.problems.length, warningCount: play.warnings.length },
+    target: {
+      clients: play.clients,
+      withResult,
+      problems: play.problems.length,
+      pass: results.length === play.clients && withResult === play.clients && play.problems.length === 0,
+    },
+  };
+}
+
 export function analyze(inputs: Inputs) {
   const { run } = inputs;
   const running = inputs.server.filter((l) => l.games > 0);
@@ -353,6 +430,7 @@ export function analyze(inputs: Inputs) {
   const db = inputs.db ? dbNumbers(inputs.db, run.gameSeconds) : null;
   const heapGrowth = memory.heapAfterFullGcMb.before !== null && memory.heapAfterFullGcMb.after !== null ? r1(memory.heapAfterFullGcMb.after - memory.heapAfterFullGcMb.before) : null;
   const completed = clients.outcomes.completed ?? 0;
+  const play = inputs.play ? playNumbers(inputs.play) : null;
   const targets = {
     tickP99: { targetMs: TARGETS.tickP99Ms, steadyMs: steadyNumbers.tick.p99Ms, wholeRunMs: wholeNumbers.tick.p99Ms, pass: steady.length > 0 && steadyNumbers.tick.p99Ms < TARGETS.tickP99Ms && wholeNumbers.tick.p99Ms < TARGETS.tickP99Ms },
     // A tick is missed when it never reaches the clients, or when it starts more than a tick late
@@ -380,6 +458,7 @@ export function analyze(inputs: Inputs) {
       pass: db !== null && db.games === run.rooms && (db.statusAndReason['ended/time'] ?? 0) === run.rooms,
     },
     serverLogClean: { problems: inputs.problems.length, pass: inputs.problems.length === 0 },
+    ...(play ? { playDone: play.target } : {}),
   };
   const timeline = tenSeconds(inputs.server, inputs.driverSeconds);
   const backups = backupNumbers(running, inputs.backups ?? []);
@@ -392,6 +471,7 @@ export function analyze(inputs: Inputs) {
     backups,
     clients,
     db,
+    play,
     log: { problems: inputs.problems.slice(0, 30), problemCount: inputs.problems.length, warningCount: inputs.warnings.length, warnings: inputs.warnings.slice(0, 15) },
     timeline,
   };

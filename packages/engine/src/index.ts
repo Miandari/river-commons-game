@@ -28,6 +28,8 @@ export type {
 export { CONTROL_KINDS, DIRECTIONS } from './types.js';
 
 export {
+  BOT_WAIT_STYLES,
+  BotParamsSchema,
   BotSeatSchema,
   checkSettings,
   DEFAULT_SETTINGS,
@@ -36,6 +38,7 @@ export {
   SettingsSchema,
   withSetting,
   type BotSeatSettings,
+  type BotWaitStyle,
   type Checked,
   type GrowthRule,
   type Settings,

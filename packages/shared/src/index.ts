@@ -36,10 +36,13 @@ export {
   checkStudyConditions,
   gradeStudyQuiz,
   instructionOptions,
+  practiceProblems,
+  practiceRules,
   practiceSeats,
   practiceSettings,
   studyInstructions,
   studyQuiz,
+  type PracticeBlock,
   type StudyReport,
 } from './study/conditions.js';
 export { browserSettings, publicStudyConfig, type PublicConfigInput, type PublicStudyConfig } from './study/public.js';
@@ -107,8 +110,11 @@ export { fewestPeople, peopleSeats, seatsOfSmallestGame } from './seats.js';
 export { deviceNeeds, deviceProblems, NEEDS_A_COMPUTER, needsAComputer, ZOOM_HINT, type DeviceInfo, type DeviceProblem, type DeviceRules } from './device.js';
 export { chooseCondition, type AssignRule } from './assignment.js';
 export { fillTemplate, placeholders, templateProblems } from './templates.js';
+export { count, listAnd } from './text.js';
 
 export * from './instructions/index.js';
 export * from './protocol/rooms.js';
 export * from './protocol/api.js';
 export * from './protocol/admin.js';
+export * from './protocol/play.js';
+export * from './play/index.js';

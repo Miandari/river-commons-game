@@ -13,7 +13,7 @@ import { checked, logRoomError } from '../errors.js';
 import type { GameLauncher } from './launcher.js';
 import { FixedLoop } from './loop.js';
 import { Match, type PersonSeat, type TickOutput } from './match.js';
-import type { GameRegistry, RunningGame } from './registry.js';
+import type { GameRegistry, RunningGame, SeatActivity } from './registry.js';
 import type { PendingEndings } from './endings.js';
 import { SPECTATORS_LOCKED, type SpectatorGate } from './spectators.js';
 
@@ -207,6 +207,10 @@ export class GameRoom extends Room implements RunningGame {
     deps.log.warn(`Game ${this.gameId} was interrupted: ${why}`);
     this.afterGame();
     this.close();
+  }
+
+  activity(): SeatActivity[] {
+    return this.match.activity();
   }
 
   // ---------------------------------------------------------------- the loop

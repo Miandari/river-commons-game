@@ -8,7 +8,7 @@
 import type { Settings } from '@river/engine';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Dot } from './HudBar.js';
-import { points, type HudModel } from './model.js';
+import { growthNoteWords, points, type HudModel } from './model.js';
 import { noticeWords, type PunishNotice } from './punish.js';
 
 /**
@@ -41,7 +41,7 @@ export function LiveLine({ words }: { words: string | null }) {
  * A compact line at the field's top edge, not a card in its middle: everyone's starting place is
  * shown during the countdown, and a card there covered about one in seven of them.
  */
-export function Countdown({ seconds }: { seconds: number }) {
+export function Countdown({ seconds, note }: { seconds: number; note?: string }) {
   return (
     <div className="rc-countdown">
       <span>Starting in</span>
@@ -49,6 +49,7 @@ export function Countdown({ seconds }: { seconds: number }) {
         {Math.max(1, seconds)}
       </span>
       <span className="rc-countdown-hint">Use the arrow keys or W, A, S and D.</span>
+      {note && <span className="rc-countdown-note">{note}</span>}
     </div>
   );
 }
@@ -86,10 +87,14 @@ export interface ResultProps {
   seat: number | null;
   /** Continue was pressed and what comes next is on its way: the button waits. */
   busy?: boolean;
+  /** The button's words (default Continue). */
+  continueLabel?: string;
+  /** People's names by seat, after their letters in the rows. */
+  names?: Readonly<Record<number, string>>;
   onContinue(): void;
 }
 
-export function Result({ model, settings, reason, title = 'The game is over', seat, busy = false, onContinue }: ResultProps) {
+export function Result({ model, settings, reason, title = 'The game is over', seat, busy = false, continueLabel = 'Continue', names, onContinue }: ResultProps) {
   const id = useId();
   const ready = useContinueReady(settings);
   const button = useRef<HTMLButtonElement>(null);
@@ -136,6 +141,7 @@ export function Result({ model, settings, reason, title = 'The game is over', se
               <span className="rc-row">
                 <Dot seat={o.seat} />
                 <span className="rc-letter">{o.letter}</span>
+                {names?.[o.seat] && <bdi className="rc-chip-name">{names[o.seat]}</bdi>}
                 {o.computer && <span>(computer)</span>}
               </span>
               <span>{o.score}</span>
@@ -152,7 +158,7 @@ export function Result({ model, settings, reason, title = 'The game is over', se
         aria-busy={busy || undefined}
         aria-describedby={`${id}-title ${id}-words`}
       >
-        Continue
+        {continueLabel}
       </button>
     </Card>
   );
@@ -220,6 +226,7 @@ function playNoticeWords(model: HudModel, settings: Settings, notice: PunishNoti
   if (notice?.role === 'reached') return noticeWords(notice, model.frozenSeconds);
   if (model.frozenSeconds > 0) return `You cannot move for ${model.frozenSeconds} ${model.frozenSeconds === 1 ? 'second' : 'seconds'}.`;
   if (notice) return noticeWords(notice, null);
+  if (model.growthStopped) return growthNoteWords(settings);
   return null;
 }
 
@@ -229,6 +236,7 @@ export function playNoticeLive(model: HudModel, settings: Settings, notice: Puni
   if (notice?.role === 'reached') return noticeWords(notice, null);
   if (model.frozenSeconds > 0) return 'You cannot move for a few seconds.';
   if (notice) return noticeWords(notice, null);
+  if (model.growthStopped) return growthNoteWords(settings);
   return null;
 }
 

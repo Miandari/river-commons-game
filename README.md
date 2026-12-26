@@ -46,6 +46,31 @@ NODE_ENV=production PORT=2567 DATA_DIR=$(mktemp -d) CONFIG_DIR=config CLIENT_DIR
 It prints the study links (on port 2567 now) and the admin address. Putting it online is in
 `docs/DEPLOY.md`.
 
+## The play site
+
+The same code also runs a public play site, called Clean Up (the name the research literature
+uses for this game): one link anyone can open to play for fun, with computer players they choose,
+or with friends who join a group with an invite link or a short code, with computer players in the
+empty places if they like. There is no consent form, no
+questions and no completion code, and nothing personal is kept. It is a second server started with
+`SITE=play`, with its own address, data and admin token, so it never touches a study. Its files
+are in `config/play/`; `docs/PLAY.md` describes it, and `docs/DEPLOY.md` puts it online, beside
+the studies or alone, with a domain of your own or without one.
+
+To try it on your own computer, from the build:
+
+```sh
+npm run build
+SITE=play NODE_ENV=production PORT=2567 PUBLIC_URL=http://localhost:2567 DATA_DIR=$(mktemp -d) \
+  CONFIG_DIR=config CLIENT_DIR=apps/client/dist ADMIN_TOKEN=$(openssl rand -hex 24) \
+  node --enable-source-maps apps/server/dist/index.js
+```
+
+Then open `http://localhost:2567/` (it needs a window at least 900 pixels wide and a keyboard).
+Its name, the credit line on its first page and its link preview are in `config/play/play.yaml`;
+the preview picture, `apps/client/public/play-preview.png`, is made by
+`node scripts/preview-image.mjs` after a build (`docs/PLAY.md`, "Link previews").
+
 ## Where to read
 
 For researchers:
@@ -57,7 +82,7 @@ For researchers:
 | `docs/PLATFORMS.md` | Prolific, SONA, other sites and the lab: links, codes, credit, bonuses |
 | `docs/STUDY-DAY.md` | a checklist for before, during and after a study, and what to do when something goes wrong |
 | `docs/DATA.md` | what is recorded, every file and column of an export, and the replay checker |
-| `docs/DEPLOY.md` | putting the game on a Google Cloud machine, updating it, backups |
+| `docs/DEPLOY.md` | putting the studies, the play site or both on a Google Cloud machine, updating it, backups |
 | `docs/CHECKS.md` | the computer players against the 2023 simulation, and a starvation report |
 
 For developers:
@@ -71,21 +96,26 @@ For developers:
 | `docs/SERVER.md` | the server: services, tables, HTTP API, start and shutdown |
 | `docs/ROOMS.md` | the waiting room and game rooms |
 | `docs/FIELD.md` | the game field in the browser |
+| `docs/PLAY.md` | the play site: its pages, rules, computer players, limits and data |
 
 ## The repository
 
 ```
-config/            the study files: conditions/, maps/, studies/, content/ (consent), bots/
+config/            the study files: conditions/, maps/, studies/, content/ (consent), bots/, play/
 packages/engine    @river/engine  the rules: settings, maps, the game, computer players, the simulator
 packages/shared    @river/shared  study files, questions, platforms, instructions and quiz, protocol
 apps/server        @river/server  Express and Colyseus, SQLite, export, replay checker, admin API
 apps/client        @river/client  the browser app: React screens, the PixiJS field, admin pages
 tests/e2e          @river/e2e     Playwright suites (flows, net, browsers, a11y), load and smoke tests
-deploy/            Docker Compose, Caddy and settings for one Google Cloud machine
-scripts/           check.mjs, which runs the checks below
+deploy/            Docker Compose, Caddy and settings for one Google Cloud machine (studies, play site)
+scripts/           check.mjs, which runs the checks below, and preview-image.mjs (the play site's link preview)
 reference/         river_sim.c, the 2023 simulation, and its results
 docs/              the docs above
 ```
+
+This repository is public, and the studies in `config/studies/` are examples. Keep real study files,
+with their completion codes and credit links, in a private folder of their own, never in the
+repository (`docs/DEPLOY.md`, "Real study files stay private").
 
 ## Commands
 

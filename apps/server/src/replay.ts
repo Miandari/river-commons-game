@@ -29,7 +29,7 @@ import {
   type SeatSpec,
   type Settings,
 } from '@river/engine';
-import type { Sqlite } from './db/index.js';
+import { hasTable, type Sqlite } from './db/index.js';
 import { codeVersion } from './version.js';
 
 /** The form of a saved code version: the engine's package version, a plus, a hash of its source. */
@@ -142,8 +142,30 @@ export function checkGames(sqlite: Sqlite, gameId?: string, dataDir?: string): G
   return ids.map((id) => checkGame(sqlite, id, dataDir));
 }
 
-/** Plays one stored game again and compares everything it gives with what the database holds. */
+/**
+ * Plays one stored game again and compares everything it gives with what the database holds. A
+ * play game whose full record was pruned (docs/PLAY.md section 6) has nothing to replay: it is
+ * skipped with a note.
+ */
 export function checkGame(sqlite: Sqlite, gameId: string, dataDir?: string): GameCheck {
+  const pruned = hasTable(sqlite, 'play_games') ? sqlite.prepare<[string], number | null>('SELECT pruned_at FROM play_games WHERE game_id = ?').pluck().get(gameId) : null;
+  if (pruned) {
+    const game = sqlite.prepare<[string], { study_id: string; condition_id: string; status: GameCheck['status'] }>('SELECT study_id, condition_id, status FROM games WHERE id = ?').get(gameId)!;
+    return {
+      gameId,
+      studyId: game.study_id,
+      conditionId: game.condition_id,
+      status: game.status,
+      ok: true,
+      missing: [],
+      assumed: [],
+      notes: [`the full record of this play game was pruned on ${new Date(pruned).toISOString()}, so there is nothing to replay`],
+      problems: [],
+      rows: { events: 0, positions: 0, replayedEvents: 0, replayedPositions: 0 },
+      last: null,
+      counts: { orangesAppeared: 0, trashAppeared: 0, eaten: 0, cleaned: 0, deaths: 0, punishments: 0 },
+    };
+  }
   return replayStored(sqlite, gameId, dataDir).check;
 }
 

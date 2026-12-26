@@ -54,7 +54,7 @@ export function demoDescription(shows: DemoShows, key: string | null, points: { 
   }
 }
 
-export function Demo({ scene, settings, playing = true }: DemoProps) {
+export function Demo({ scene, settings, playing = true, playLabels = false }: DemoProps) {
   const [paused, setPaused] = useState(false);
   const map = useMemo(() => parseMap(scene.map), [scene]);
   const rules = useMemo(() => demoSettings(scene, settings), [scene, settings]);
@@ -125,7 +125,7 @@ export function Demo({ scene, settings, playing = true }: DemoProps) {
   return (
     <figure className="rc-demo">
       <div className="rc-demo-field" style={{ aspectRatio: `${width(view)} / ${height(view)}` }} role="img" aria-label={described}>
-        <FieldCanvas map={map} settings={rules} source={game} playing={playing && !paused} />
+        <FieldCanvas map={map} settings={rules} source={game} playing={playing && !paused} playLabels={playLabels} />
       </div>
       <div className="rc-demo-below">
         {showsHealth && health !== null && (

@@ -1,0 +1,10 @@
+# End-to-end tests of the play site's growth cue (tests/e2e/play/site.spec.ts): one seat, an 8-second
+# game with the river too full of trash for the oranges to grow from the start (the default rule
+# stops them above 5 pieces). The play site would say "The oranges have stopped growing" here; a
+# study never does.
+id: e2e-full-river
+label: One seat, a river too full of trash for oranges to grow, 8-second game, for end-to-end tests
+group: { size: 1, min: 1 }
+rounds: { durationSeconds: 8, countdownSeconds: 1 }
+oranges: { initial: 10 }
+trash: { initial: 8 }

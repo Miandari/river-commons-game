@@ -1,0 +1,9 @@
+# config/play/conditions/play-points.yaml
+# The play site's default rules: the 2023 game (points only, nobody runs out), 3 minutes.
+id: play-points
+label: Play site, points only (2023 rules), 3 minutes
+group: { size: 4, min: 2 }
+rounds: { durationSeconds: 180 }
+oranges: { initial: 8 }      # the field starts with 8 oranges, so the first seconds look like a game
+starvation: { enabled: false }
+bots: { disclose: true, coordinate: true }

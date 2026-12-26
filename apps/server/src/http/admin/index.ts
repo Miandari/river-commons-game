@@ -14,22 +14,33 @@ import {
 } from '@river/shared';
 import type { z } from 'zod';
 import type { ServerDeps } from '../../deps.js';
+import type { PlayService } from '../../play/service.js';
 import { fail } from '../../sessions/errors.js';
 import { AdminData } from './data.js';
 import { sendExport } from './download.js';
 import { adminGuard, ADMIN_GUARD, type GuardOptions } from './guard.js';
+import { AdminPlayData } from './play.js';
 
 export interface AdminRouterOptions {
   guard?: GuardOptions;
+  /** The play site's service, for its card (SITE=play only). */
+  play?: () => PlayService | null;
 }
 
 export function adminRouter(deps: ServerDeps, options: AdminRouterOptions = {}): Router {
   const router = Router();
   const data = new AdminData(deps);
+  const play = options.play ? new AdminPlayData(deps, options.play) : null;
   router.use(adminGuard(deps.env.adminToken, options.guard ?? ADMIN_GUARD));
 
   router.get('/overview', async (req, res) => {
-    res.json(await data.overview(req.ip ?? ''));
+    res.json({ ...(await data.overview(req.ip ?? '')), play: play ? await play.card() : null });
+  });
+
+  router.get('/play', async (_req, res) => {
+    const card = play ? await play.card() : null;
+    if (card) res.json(card);
+    else notFound(res, 'This server is not the play site.');
   });
 
   router.get('/sessions', (req, res) => {

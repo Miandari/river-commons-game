@@ -1,6 +1,6 @@
 // A whole game played in the browser by the engine, with the same field, keys and HUD as the live
 // game: the practice round, and the dev harness's local game.
-import { createGame, eventsVisibleTo, type MapDef, type SeatSpec, type Settings } from '@river/engine';
+import { buildLayout, createGame, eventsVisibleTo, type MapDef, type SeatSpec, type Settings } from '@river/engine';
 import type { PracticeSummary } from '@river/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FieldCanvas } from '../field/FieldCanvas.js';
@@ -33,6 +33,10 @@ export interface LocalPlayProps {
   /** Called once, when the participant presses Continue on the result. */
   onDone(summary: PracticeSummary): void;
   onStage?(stage: FieldStage | null): void;
+  /** The quiet line while no orange can grow (GameScreenProps.growthNote): the play site only. */
+  growthNote?: boolean;
+  /** The play site's labels on the field (GameScreenProps.playLabels). */
+  playLabels?: boolean;
 }
 
 /** A seed for a game played only in this browser. */
@@ -42,7 +46,7 @@ export function browserSeed(): number {
   return buffer[0]! >>> 1;
 }
 
-export function LocalPlayView({ settings, map, seats, audio, title, resultTitle, endLabel, footer, seed, onDone, onStage }: LocalPlayProps) {
+export function LocalPlayView({ settings, map, seats, audio, title, resultTitle, endLabel, footer, seed, onDone, onStage, growthNote = false, playLabels = false }: LocalPlayProps) {
   const [game, setGame] = useState<{ local: LocalGame; hud: HudStore } | null>(null);
   const [ended, setEnded] = useState<{ early: boolean } | null>(null);
   const attention = useAttention();
@@ -66,7 +70,7 @@ export function LocalPlayView({ settings, map, seats, audio, title, resultTitle,
   }, [audio]);
 
   useEffect(() => {
-    const hud = new HudStore(settings);
+    const hud = new HudStore(settings, growthNote ? { growth: buildLayout(map, settings) } : {});
     const local = new LocalGame({
       create: () => createGame(settings, map, seats, seed ?? browserSeed(), { gameId: 'local' }),
       you,
@@ -97,7 +101,7 @@ export function LocalPlayView({ settings, map, seats, audio, title, resultTitle,
       local.stop();
       setGame(null);
     };
-  }, [settings, map, seats, seed, you]);
+  }, [settings, map, seats, seed, you, growthNote]);
 
   const onField = model?.phase === 'countdown' || model?.phase === 'playing';
   const away = attention.hidden || attention.blurred;
@@ -144,7 +148,7 @@ export function LocalPlayView({ settings, map, seats, audio, title, resultTitle,
       </HudBar>
       <div className="rc-stage">
         {/* A game in the browser waits while the window is away: nobody else is playing. */}
-        <FieldCanvas map={map} settings={settings} source={game?.local ?? null} playing={!away || Boolean(ended)} align="top" {...(onStage ? { onStage } : {})}>
+        <FieldCanvas map={map} settings={settings} source={game?.local ?? null} playing={!away || Boolean(ended)} align="top" playLabels={playLabels} {...(onStage ? { onStage } : {})}>
           {shown.node}
         </FieldCanvas>
       </div>

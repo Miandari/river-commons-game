@@ -1,0 +1,16 @@
+# A study whose game has a river too full of trash for the oranges to grow (tests/e2e/play/site.spec.ts):
+# the play site's growth cue never shows in a study.
+id: e2e-full-river
+title: River commons (end-to-end, a full river)
+platform:
+  kind: prolific
+  completion:
+    completed:   { code: RIVERDONE }
+    no_group:    { code: RIVERNOGROUP }
+    dropped:     { code: RIVERDROPPED }
+    failed_quiz: { code: RIVERQUIZ }
+    declined:    { code: RIVERDECLINED }
+conditions: { assign: fixed, list: [e2e-full-river] }
+steps: { consent: false, pre: false, instructions: false, quiz: false, practice: false, post: false }
+pay: { base: "£1.00", waitingNote: "You are paid for the time you wait." }
+waiting: { maxWaitSeconds: 60, readySeconds: 10, onShortfall: release }

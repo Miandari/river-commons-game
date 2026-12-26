@@ -5,17 +5,20 @@ import { z } from 'zod';
 import type { CodeOutcome } from '../steps.js';
 import { generic } from './generic.js';
 import { lab } from './lab.js';
+import { play } from './play.js';
 import { prolific } from './prolific.js';
 import { sona } from './sona.js';
-import type { Destination, IdsResult, ParticipantIds, PlatformAdapter, PlatformWords } from './types.js';
+import type { Destination, IdSource, IdsResult, ParticipantIds, PlatformAdapter, PlatformWords } from './types.js';
 
-export type { Destination, IdError, IdProblem, IdsResult, ParticipantIds, PlatformAdapter, PlatformWords } from './types.js';
+export type { Destination, IdError, IdProblem, IdSource, IdsResult, ParticipantIds, PlatformAdapter, PlatformWords } from './types.js';
 export { PROLIFIC_COMPLETE_URL, PROLIFIC_PARAMS } from './prolific.js';
 
-const ADAPTERS = [prolific, sona, generic, lab] as const;
+const ADAPTERS = [prolific, sona, generic, lab, play] as const;
 
+/** A study file's `platform:` block. */
 export const PlatformSchema = z.discriminatedUnion('kind', [prolific.schema, sona.schema, generic.schema, lab.schema]);
-export type PlatformConfig = DeepReadonly<z.output<typeof PlatformSchema>>;
+/** A study's platform: a study file's, or `play`, the play site's built-in study's own (playStudy), which no file may name. */
+export type PlatformConfig = DeepReadonly<z.output<typeof PlatformSchema>> | DeepReadonly<z.output<typeof play.schema>>;
 export type PlatformKind = PlatformConfig['kind'];
 export const PLATFORM_KINDS: readonly PlatformKind[] = ADAPTERS.map((a) => a.kind);
 
@@ -45,7 +48,7 @@ export function platformWords(platform: PlatformConfig, outcome: CodeOutcome, de
 export interface PublicPlatform {
   kind: PlatformKind;
   name: string | null;
-  idSource: 'link' | 'typed';
+  idSource: IdSource;
   /** The link parameters the start screen reads or, in a lab, fills in. The participant id first. */
   idParams: string[];
   /** The label of the typed id field (lab only). */

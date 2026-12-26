@@ -52,6 +52,21 @@ function remove(kind: 'local' | 'session', key: string): void {
   }
 }
 
+// ---------------------------------------------------------------- for other parts of the client
+
+/** A value kept under `river:<key>` (localStorage, or this tab's sessionStorage), or null. */
+export function readKept(kind: 'local' | 'session', key: string): string | null {
+  return read(kind, key);
+}
+
+export function writeKept(kind: 'local' | 'session', key: string, value: string): void {
+  write(kind, key, value);
+}
+
+export function removeKept(kind: 'local' | 'session', key: string): void {
+  remove(kind, key);
+}
+
 // ---------------------------------------------------------------- token and tab
 
 export function loadToken(studyId: string): string | null {

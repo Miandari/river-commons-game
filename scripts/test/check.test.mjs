@@ -42,6 +42,16 @@ test('the smoke test of a running server passes every option on', () => {
   assert.equal(readCommandLine(['smoke']).passThrough, undefined);
 });
 
+test('the smoke test of a running server takes --study and --config with their values', () => {
+  const argv = ['smoke', '--url', 'https://game.example.org', '--study', 'pilot-prolific', '--config', '/srv/config', '--play'];
+  const read = readCommandLine(argv);
+  assert.equal(read.error, undefined);
+  assert.deepEqual(read.passThrough, ['--url', 'https://game.example.org', '--study', 'pilot-prolific', '--config', '/srv/config', '--play']);
+  assert.deepEqual(readCommandLine(['smoke', '--url', 'https://play.example.org', '--play-site', '--solo', '--insecure']).passThrough, ['--url', 'https://play.example.org', '--play-site', '--solo', '--insecure']);
+  // Without --url they belong to no suite.
+  assert.match(readCommandLine(['smoke', '--study', 'pilot-prolific']).error, /Unknown option: --study/);
+});
+
 test('the suites write into the output folder, and --ports moves every server', () => {
   const out = '/tmp/river-check-test';
   const plain = { out, ports: null, quiet: true };

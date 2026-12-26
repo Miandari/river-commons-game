@@ -1,10 +1,10 @@
 // The HUD shows exactly what the hud settings and the private view allow, never more.
-import { createGame, expandSettings, privateView, publicView, step, type PrivateView, type SettingsInput } from '@river/engine';
+import { buildLayout, createGame, expandSettings, privateView, publicView, step, type PrivateView, type PublicItem, type SettingsInput } from '@river/engine';
 import { loadMap } from '@river/engine/node';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { HudBar } from '../../src/game/hud/HudBar.js';
-import { clockText, hudModel, LOW_HEALTH } from '../../src/game/hud/model.js';
+import { clockText, growthNoteWords, growthStopped, hudModel, LOW_HEALTH } from '../../src/game/hud/model.js';
 
 const map = loadMap('open-field');
 
@@ -122,5 +122,38 @@ describe('HudBar', () => {
     const model = hudModel(settings, publicView(state), { ...privateView(state, 1), health: 7 });
     render(<HudBar model={model} settings={settings} seat={1} />);
     expect(screen.getByText('Health: low')).toBeTruthy();
+  });
+});
+
+describe('the growth note’s rule (the play site)', () => {
+  const trash = (n: number, y = 10): PublicItem[] => Array.from({ length: n }, (_, i) => ({ id: i + 1, kind: 'trash', x: -20 + 3 * i, y }));
+
+  it('says the oranges stop when the river holds more trash than the growth rule allows', () => {
+    const settings = expandSettings({});
+    const layout = buildLayout(map, settings);
+    expect(growthStopped(settings, layout, trash(5))).toBe(false);
+    expect(growthStopped(settings, layout, trash(6))).toBe(true);
+    // Oranges are not trash, and nothing counts outside the river.
+    expect(growthStopped(settings, layout, [...trash(5), { id: 99, kind: 'orange', x: 0, y: -5 }])).toBe(false);
+    expect(growthNoteWords(settings)).toBe('The oranges have stopped growing. The river holds more than 5 pieces of trash.');
+  });
+
+  it('follows the rule of the condition: its own limit, the linear rule, or never', () => {
+    const three = expandSettings({ oranges: { growth: { maxTrash: 3 } } });
+    expect(growthStopped(three, buildLayout(map, three), trash(4))).toBe(true);
+    const linear = expandSettings({ oranges: { growth: { mode: 'linear', fullAtTrash: 0, zeroAtTrash: 8 } } });
+    expect(growthStopped(linear, buildLayout(map, linear), trash(7))).toBe(false);
+    expect(growthStopped(linear, buildLayout(map, linear), trash(8))).toBe(true);
+    expect(growthNoteWords(linear)).toBe('The oranges have stopped growing. The river holds too much trash.');
+    const always = expandSettings({ oranges: { growth: { mode: 'always' } } });
+    expect(growthStopped(always, buildLayout(map, always), trash(9))).toBe(false);
+  });
+
+  it('is worked out only when the game asks for it, and only in play', () => {
+    const { settings, state } = game({});
+    const view = { ...publicView(state), items: trash(7) };
+    expect(hudModel(settings, view, privateView(state, 1)).growthStopped).toBeUndefined();
+    expect(hudModel(settings, view, privateView(state, 1), { growth: buildLayout(map, settings) }).growthStopped).toBe(true);
+    expect(hudModel(settings, { ...view, phase: 'countdown' }, privateView(state, 1), { growth: buildLayout(map, settings) }).growthStopped).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { AUTO_QUIZ_IDS } from '../instructions/quiz.js';
 import { PAGE_IDS } from '../instructions/types.js';
 import { deepFreeze } from '../merge.js';
-import { PlatformSchema } from '../platforms/index.js';
+import { PlatformSchema, type PlatformConfig } from '../platforms/index.js';
 import { describeIssues } from '../problems.js';
 import { QuestionSchema } from '../questions/schema.js';
 import { QuizQuestionSchema } from '../quiz.js';
@@ -154,7 +154,8 @@ export const StudySchema = z
   });
 
 export type StudyInput = z.input<typeof StudySchema>;
-export type Study = DeepReadonly<z.output<typeof StudySchema>>;
+/** A study: a file's, or the play site's built-in one, whose platform is `play` (playStudy). */
+export type Study = DeepReadonly<Omit<z.output<typeof StudySchema>, 'platform'>> & { readonly platform: PlatformConfig };
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; problems: string[] };
 

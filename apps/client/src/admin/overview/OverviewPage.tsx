@@ -7,6 +7,7 @@ import { PageHead } from '../common/PageHead.js';
 import { usePoll } from '../usePoll.js';
 import { LiveGames } from './LiveGames.js';
 import { NeedsLook } from './NeedsLook.js';
+import { PlaySiteCard } from './PlaySiteCard.js';
 import { Queues } from './Queues.js';
 import { StorageFacts } from './StorageFacts.js';
 import { StudyCard } from './StudyCard.js';
@@ -43,6 +44,7 @@ export function OverviewPage() {
               </ul>
             )}
           </section>
+          {overview.play && <PlaySiteCard play={overview.play} serverTime={overview.serverTime} />}
           <StorageFacts overview={overview} />
         </>
       )}

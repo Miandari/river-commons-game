@@ -1,0 +1,8 @@
+# config/play/conditions/play-health.yaml
+# The play site's "with health" rules: the 2024 starvation rule (the defaults), 3 minutes.
+id: play-health
+label: Play site, with health (2024 rules), 3 minutes
+group: { size: 4, min: 2 }
+rounds: { durationSeconds: 180 }
+oranges: { initial: 8 }      # the field starts with 8 oranges, so the first seconds look like a game
+bots: { disclose: true, coordinate: true }

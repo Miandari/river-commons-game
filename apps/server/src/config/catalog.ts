@@ -7,8 +7,8 @@
 // through its link.
 import type { LoadedCondition } from '@river/engine/node';
 import { ConfigError, loadAllConditions } from '@river/engine/node';
-import { publicStudyConfig, type ConditionRules, type PublicStudyConfig } from '@river/shared';
-import { loadAllStudies, validateAll, type FullReport, type LoadedStudy } from '@river/shared/node';
+import { PLAY_STUDY_ID, playStudy, publicStudyConfig, type ConditionRules, type PublicStudyConfig } from '@river/shared';
+import { loadAllStudies, validateAll, type FullReport, type LoadedPlay, type LoadedStudy } from '@river/shared/node';
 import { consentHash, studyConfigHash, studyVersionHash } from '../db/repos/studies.js';
 
 export type CatalogLoad = { ok: true; catalog: Catalog; report: FullReport } | { ok: false; report: FullReport };
@@ -27,9 +27,12 @@ export class Catalog {
     readonly warnings: readonly string[],
   ) {}
 
-  /** Validates every file in the config folder and loads it. Never throws on bad files. */
+  /**
+   * Validates the research server's files in the config folder (never play/) and loads them.
+   * Never throws on bad files.
+   */
   static load(configDir: string): CatalogLoad {
-    const report = validateAll(configDir);
+    const report = validateAll(configDir, 'research');
     if (report.problems.length) return { ok: false, report };
     try {
       const catalog = new Catalog(configDir, loadAllStudies(configDir), loadAllConditions(configDir), report.warnings);
@@ -39,6 +42,17 @@ export class Catalog {
       if (!(error instanceof ConfigError)) throw error;
       return { ok: false, report: { ...report, problems: [...error.problems] } };
     }
+  }
+
+  /**
+   * The play site's catalog: the built-in study `play` (playStudy) and the conditions of its
+   * rules (config/play/conditions/). No study file is read.
+   */
+  static forPlay(configDir: string, loaded: LoadedPlay): Catalog {
+    const study: LoadedStudy = { id: PLAY_STUDY_ID, file: '', study: playStudy(loaded.play), conditions: loaded.conditions, consent: null, warnings: [] };
+    const catalog = new Catalog(configDir, new Map([[PLAY_STUDY_ID, study]]), loaded.conditions, loaded.warnings);
+    catalog.warmUp();
+    return catalog;
   }
 
   studyIds(): string[] {

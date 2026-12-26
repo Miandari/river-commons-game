@@ -11,13 +11,24 @@
 //
 //   npm run load -- [--study load-prolific] [--rooms 50] [--ramp 60] [--per-driver 50] [--port 2670]
 //                   [--bundle metrics|dist] [--out <dir>] [--gc-wait 20] [--backup-minutes 0] [--entry <bundle>]
+//                   [--play 0] [--play-port 2698] [--play-rules points] [--play-preset people_like]
 //   LOAD_ROOMS=100 LOAD_RAMP=90 npm run load        (the same options from the environment)
 //   npm run load -- --study load-quick --rooms 2 --ramp 4      (a 20-second check of the test itself)
+//
+// --play <n> also starts a play site (SITE=play, docs/PLAY.md) from the same bundle on --play-port,
+// with the shipped config/play/ and its limits raised to fit n games, and runs n visitors through a
+// whole game with three computer players each (--play-preset, under --play-rules: points, health,
+// or quick, 15 seconds, for checking the test) over the same ramp, while the research rooms run
+// (play-client.ts, play-driver.ts). The research targets must still hold; the report adds the play
+// site's own numbers, its event-loop delay against limits.loopDelayMs, and whether every visitor
+// got a whole game and its result. For example: npm run load -- --play 100.
+//   npm run load -- --study load-quick --rooms 2 --ramp 4 --play 4 --play-rules quick   (a check of that)
 //
 // Writes into --out (default: a new folder under LOAD_TMP or the system's temporary folder):
 // report.json, inputs.json (all it is made from; reanalyze.ts makes the report again),
 // metrics.jsonl (the server's seconds), clients.jsonl (the drivers' seconds), results.json (every
-// client), server.log, and the run's config and data folders. Exits 1 when a target is missed or
+// client), server.log, and the run's config and data folders; with --play also play-metrics.jsonl,
+// play-results.json, play-server.log and play-data/. Exits 1 when a target is missed or
 // a client did not finish. It says how busy the machine was before it started: the numbers are
 // only worth something on a quiet machine. Unit tests of its parts: vitest.config.ts here.
 import { fork, type ChildProcess } from 'node:child_process';
@@ -30,8 +41,9 @@ import { loadStudy } from '@river/shared/node';
 import { analyze, type BackupSample, type DbStats, type GcLine, type Inputs, type PsSample, type ServerSecond } from './analyze.js';
 import { summaryText } from './summary.js';
 import type { DriverDone, DriverSecond, DriverStart } from './driver.js';
+import type { PlayDriverDone, PlayDriverSecond, PlayDriverStart } from './play-driver.js';
 import { ROLES } from './policy.js';
-import { assembleConfig, buildMetricsBundle, HERE, psSample, REPO, startServer, tempDir, type BundleKind } from './server.js';
+import { assembleConfig, buildMetricsBundle, HERE, psSample, REPO, startServer, tempDir, writeLoadPlayFile, type BundleKind, type LoadServer } from './server.js';
 
 // Each option may also come from the environment (LOAD_ROOMS, LOAD_RAMP, ...). The root script
 // `npm run load` ends in `--`, so the flags after one `--` reach this script.
@@ -48,6 +60,10 @@ const { values } = parseArgs({
     'gc-wait': { type: 'string', default: env('gc-wait', '20') },
     'backup-minutes': { type: 'string', default: env('backup-minutes', '0') },
     entry: { type: 'string', default: env('entry') },
+    play: { type: 'string', default: env('play', '0') },
+    'play-port': { type: 'string', default: env('play-port', '2698') },
+    'play-rules': { type: 'string', default: env('play-rules', 'points') },
+    'play-preset': { type: 'string', default: env('play-preset', 'people_like') },
   },
 });
 
@@ -56,8 +72,10 @@ const rampSeconds = Number(values.ramp);
 const perDriver = Number(values['per-driver']);
 const port = Number(values.port);
 const bundle = values.bundle as BundleKind;
-if (![rooms, rampSeconds, perDriver, port].every((n) => Number.isInteger(n) && n > 0) || !['metrics', 'dist'].includes(bundle)) {
-  console.error('Usage: npm run load -- [--rooms N] [--ramp seconds] [--per-driver N] [--port N] [--bundle metrics|dist] [--out dir]');
+const playClients = Number(values.play);
+const playPort = Number(values['play-port']);
+if (![rooms, rampSeconds, perDriver, port, playPort].every((n) => Number.isInteger(n) && n > 0) || !Number.isInteger(playClients) || playClients < 0 || !['metrics', 'dist'].includes(bundle)) {
+  console.error('Usage: npm run load -- [--rooms N] [--ramp seconds] [--per-driver N] [--port N] [--bundle metrics|dist] [--out dir] [--play N] [--play-port N] [--play-rules id] [--play-preset id]');
   process.exit(2);
 }
 const clients = rooms * 4;
@@ -70,7 +88,7 @@ const say = (text: string) => console.log(`[load ${new Date().toISOString().slic
 
 const loadBefore = loadavg().map((v) => Math.round(v * 100) / 100);
 const busyBefore = await busyCores(2000);
-say(`${rooms} rooms, ${clients} clients over ${rampSeconds} s, ${driverCount} driver processes, ${bundle} bundle, port ${port}`);
+say(`${rooms} rooms, ${clients} clients over ${rampSeconds} s, ${driverCount} driver processes, ${bundle} bundle, port ${port}${playClients ? `; a play site on port ${playPort} with ${playClients} visitors` : ''}`);
 say(`before: load average ${loadBefore.join(' ')}, ${busyBefore} of ${cpus().length} cores busy; output in ${out}`);
 if (busyBefore > cpus().length / 4) say('warning: the machine is busy; the numbers may say more about it than about the server');
 
@@ -86,6 +104,25 @@ const backupMinutes = Number(values['backup-minutes']);
 // Backups go to DATA_DIR/backups only: GCS_BUCKET is never set here.
 const server = await startServer({ port, entry, dataDir, configDir, logFile: join(out, 'server.log'), metricsFile, env: { BACKUP_MINUTES: String(backupMinutes), GCS_BUCKET: '' } });
 say(`server ${server.pid} up at ${server.url}`);
+
+// The play site beside it, from the same bundle, with its own data folder and metrics.
+const playFile = playClients ? await writeLoadPlayFile(configDir, playClients, values['play-rules']!) : null;
+const playDataDir = join(out, 'play-data');
+const playMetricsFile = playClients && metricsFile ? join(out, 'play-metrics.jsonl') : null;
+let playServer: LoadServer | null = null;
+if (playClients) {
+  mkdirSync(playDataDir, { recursive: true });
+  playServer = await startServer({
+    port: playPort,
+    entry,
+    dataDir: playDataDir,
+    configDir,
+    logFile: join(out, 'play-server.log'),
+    metricsFile: playMetricsFile,
+    env: { SITE: 'play', PUBLIC_URL: `http://127.0.0.1:${playPort}`, BACKUP_MINUTES: '0', GCS_BUCKET: '', DRAIN_SECONDS: '5' },
+  });
+  say(`play site ${playServer.pid} up at ${playServer.url} (${values['play-rules']} rules, games of ${playFile!.gameSeconds} s)`);
+}
 
 const ps: PsSample[] = [];
 const backups: BackupSample[] = [];
@@ -140,7 +177,36 @@ const finished = Promise.all(
   }),
 );
 
-const progress = setInterval(() => {
+// The play visitors, over the same ramp, in a driver process of their own.
+const playSeconds: PlayDriverSecond[] = [];
+let playDone: PlayDriverDone | null = null;
+const playFinished: Promise<void> = playServer
+  ? new Promise<void>((resolve) => {
+      const env: NodeJS.ProcessEnv = { ...process.env };
+      delete env.RIVER_METRICS;
+      delete env.RIVER_METRICS_FILE;
+      const child = fork(join(HERE, 'play-driver.ts'), [], { execArgv: ['--import', 'tsx'], env, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+      children.push(child);
+      const start: PlayDriverStart = {
+        kind: 'start',
+        base: playServer!.url,
+        preset: values['play-preset']!,
+        rules: values['play-rules']!,
+        clients: Array.from({ length: playClients }, (_, index) => ({ index, startAt: t0 + (index * rampSeconds * 1000) / playClients, role: ROLES[index % ROLES.length]! })),
+      };
+      child.send(start);
+      child.on('message', (message: PlayDriverSecond | PlayDriverDone) => {
+        if (message.kind === 'play-second') playSeconds.push(message);
+        else playDone = message;
+      });
+      child.once('exit', (code) => {
+        if (code !== 0) say(`the play driver exited with ${code}`);
+        resolve();
+      });
+    })
+  : Promise.resolve();
+
+const sayProgress = () => {
   const latest = new Map<number, DriverSecond>();
   for (const s of driverSeconds) latest.set(s.driver, s);
   const stages = { opened: 0, seated: 0, playing: 0, ended: 0, done: 0 };
@@ -148,18 +214,26 @@ const progress = setInterval(() => {
   const last = metricsFile ? lastServerSecond(metricsFile) : null;
   const server = last ? ` | server: ${last.games} games, ${last.out.sockets} sockets, elu ${last.elu}, tick max ${(last.tickUs.max / 1000).toFixed(2)} ms, late ticks ${last.lateTicks} (${last.lateTicksBusy ?? last.lateTicks} busy), rss ${Math.round(last.mem.rss / 1048576)} MB` : '';
   say(`clients: ${stages.opened} opening, ${stages.seated} seated, ${stages.playing} playing, ${stages.ended} after the game, ${stages.done} done${server}`);
-}, 15_000);
+  sayPlayProgress();
+};
+const sayPlayProgress = () => {
+  const play = playSeconds.at(-1);
+  if (play) say(`play visitors: ${play.stages.opened} opening, ${play.stages.playing} playing, ${play.stages.ended} after the game, ${play.stages.done} done`);
+};
+const progress = setInterval(sayProgress, 15_000);
 
 const limit = setTimeout(
   () => {
     say('the run took too long; stopping the drivers');
     for (const c of children) c.kill('SIGTERM');
   },
-  (rampSeconds + GAME_SECONDS + 600) * 1000,
+  (rampSeconds + Math.max(GAME_SECONDS, playFile?.gameSeconds ?? 0) + 600) * 1000,
 );
-await finished;
+await Promise.all([finished, playFinished]);
 clearTimeout(limit);
 clearInterval(progress);
+// The play driver's last count, sent once every visitor is done, so the play line ends with all of them done.
+sayPlayProgress();
 const endedAt = Date.now();
 say(`every driver is done (${done.reduce((s, d) => s + d.results.length, 0)} clients); waiting ${values['gc-wait']} s for the rooms to close`);
 
@@ -169,10 +243,12 @@ await sleep(2000);
 clearInterval(psTimer);
 const exitCode = await server.stop();
 say(`server stopped with ${exitCode}`);
+const playExit = playServer ? await playServer.stop() : null;
+if (playServer) say(`play site stopped with ${playExit}`);
 
 // ---------------------------------------------------------------- the report
 
-const lines = metricsFile && existsSync(metricsFile) ? readFileSync(metricsFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { kind: string }) : [];
+const lines = metricLines(metricsFile);
 const inputs: Inputs = {
   backups,
   run: {
@@ -198,10 +274,28 @@ const inputs: Inputs = {
   db: readDb(dataDir),
   problems: server.problems,
   warnings: server.warnings,
+  ...(playServer && playFile
+    ? {
+        play: {
+          clients: playClients,
+          rules: values['play-rules']!,
+          preset: values['play-preset']!,
+          shipped: playFile.shipped,
+          gameSeconds: playFile.gameSeconds,
+          results: (playDone as PlayDriverDone | null)?.results ?? [],
+          stateGapUs: (playDone as PlayDriverDone | null)?.stateGapUs ?? { n: 0, sum: 0, max: 0, b: [] },
+          server: metricLines(playMetricsFile).filter((l): l is ServerSecond => l.kind === 'second'),
+          db: playDb(playDataDir),
+          problems: playServer.problems,
+          warnings: playServer.warnings,
+        },
+      }
+    : {}),
 };
 // Everything the report is made from, so it can be made again (npx tsx tests/e2e/load/reanalyze.ts <dir>).
 writeFileSync(join(out, 'inputs.json'), JSON.stringify(inputs));
 writeFileSync(join(out, 'results.json'), `${JSON.stringify(done.flatMap((d) => d.results))}\n`);
+if (inputs.play) writeFileSync(join(out, 'play-results.json'), `${JSON.stringify(inputs.play.results)}\n`);
 writeFileSync(join(out, 'clients.jsonl'), driverSeconds.map((s) => JSON.stringify(s)).join('\n') + '\n');
 const report = analyze(inputs);
 writeFileSync(join(out, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
@@ -209,6 +303,26 @@ console.log(summaryText(report, out));
 process.exit(report.pass ? 0 : 1);
 
 // ---------------------------------------------------------------- helpers
+
+/** The lines of a metrics file, or none when there is no such file. */
+function metricLines(file: string | null): Array<{ kind: string }> {
+  return file && existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as { kind: string }) : [];
+}
+
+/** The play site's games by status and end reason, read after it stopped. */
+function playDb(dir: string): { games: number; byStatus: Record<string, number> } | null {
+  const file = join(dir, 'river.sqlite');
+  if (!existsSync(file)) return null;
+  const require = createRequire(join(REPO, 'apps', 'server', 'package.json'));
+  const Database = require('better-sqlite3') as typeof import('better-sqlite3');
+  const db = new Database(file, { readonly: true, fileMustExist: true });
+  try {
+    const rows = db.prepare("SELECT status || '/' || COALESCE(end_reason, '-') AS k, COUNT(*) AS n FROM games GROUP BY k").all() as Array<{ k: string; n: number }>;
+    return { games: rows.reduce((s, r) => s + r.n, 0), byStatus: Object.fromEntries(rows.map((r) => [r.k, r.n])) };
+  } finally {
+    db.close();
+  }
+}
 
 /** How many cores' worth of CPU the whole machine used over `ms` (from os.cpus() times). */
 async function busyCores(ms: number): Promise<number> {

@@ -1,7 +1,7 @@
 // The Pixi application that draws a field: made for a host element, fed by a FieldSource once per
 // display frame, resized to fit, and destroyed with everything it made.
 import type { MapDef } from '@river/engine';
-import { Application, CanvasRenderer, Container, Graphics, Sprite, Texture, WebGLRenderer } from 'pixi.js';
+import { AccessibilitySystem, Application, CanvasRenderer, Container, extensions, Graphics, isMobile, Sprite, Texture, WebGLRenderer } from 'pixi.js';
 // The server's Content-Security-Policy forbids eval; this makes Pixi build its shader code without it.
 import 'pixi.js/unsafe-eval';
 // Pixi's browser extensions, here so they come with the field's chunk (the stage tells Pixi not to
@@ -20,6 +20,12 @@ import { PlayerLayer } from './players.js';
 import { FieldSprites } from './sprites.js';
 import { Water } from './water.js';
 
+// On a phone or tablet (the play site's keyboard page shows the orchard picture), Pixi's
+// accessibility system puts an empty off-screen button into the page ("select to enable
+// accessibility for this content"). Nothing on the field is made accessible through it: each
+// screen says what it shows in words. Studies never draw a field on these devices.
+if (isMobile.phone || isMobile.tablet) extensions.remove(AccessibilitySystem);
+
 export interface StageOptions {
   map: MapDef;
   playerRadius: number;
@@ -29,6 +35,8 @@ export interface StageOptions {
   reducedMotion: boolean;
   /** Draw the letter tags (false for the waiting-screen picture). */
   labels: boolean;
+  /** The play site's labels: the own character's one tag ("You, A"), and labels moved along or out when every side is taken (players.ts). */
+  playLabels?: boolean;
   /** Frames per second at most; leave out for the display's rate. */
   maxFps?: number;
 }
@@ -264,7 +272,7 @@ export class FieldStage {
     if (!this.items || !this.players || !this.effects) {
       this.items = new ItemLayer(sprites, this.options.itemSizes);
       this.effects = new EffectLayer(sprites);
-      this.players = new PlayerLayer(sprites, this.options.playerRadius, this.options.labels, this.layout.ground);
+      this.players = new PlayerLayer(sprites, this.options.playerRadius, this.options.labels, this.layout.ground, this.options.playLabels ?? false);
       this.reach.anchor.set(0.5);
       this.reach.visible = false;
       this.reach.mask = this.reachClip;

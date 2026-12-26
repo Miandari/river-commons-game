@@ -6,6 +6,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, mkdtemp, rename, rm, rmdir } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { PLAY_STUDY_ID } from '@river/shared';
 import { DB_FILE_NAME, parseEnv } from '../config/env.js';
 import { exportStudy, ExportError } from '../export/index.js';
 import { onSnapshot } from '../export/snapshot.js';
@@ -58,15 +59,19 @@ async function main(): Promise<number> {
   await mkdir(dirname(out), { recursive: true });
   const temp = await mkdtemp(join(dirname(out), `.${basename(out)}-`));
   try {
-    const manifest = await onSnapshot(file, (sqlite) => exportStudy(sqlite, study, temp, { includePrivate: true, gamesEndedAfter }));
+    // Study play has no platform ids and pays nobody, so it has no private/ folder.
+    const play = study === PLAY_STUDY_ID;
+    const manifest = await onSnapshot(file, (sqlite) => exportStudy(sqlite, study, temp, { includePrivate: !play, gamesEndedAfter }));
     if (existsSync(out)) await rmdir(out);
     await rename(temp, out);
     console.log(`Exported ${manifest.games} games and ${manifest.sessions} sessions of ${manifest.studyId} to ${out}`);
     for (const [name, rows] of Object.entries(manifest.files)) console.log(`  ${name}: ${rows} ${rows === 1 ? 'row' : 'rows'}`);
     for (const name of manifest.settings) console.log(`  ${name}`);
-    console.log('The files in private/ hold the platform ids. Keep them apart from the rest.');
-    if (gamesEndedAfter !== undefined) console.log(`The bonus files list only games that ended after ${new Date(gamesEndedAfter).toISOString()}.`);
-    else console.log('The bonus files list every game of the study: leave out the ones paid before (--games-ended-after).');
+    if (!play) {
+      console.log('The files in private/ hold the platform ids. Keep them apart from the rest.');
+      if (gamesEndedAfter !== undefined) console.log(`The bonus files list only games that ended after ${new Date(gamesEndedAfter).toISOString()}.`);
+      else console.log('The bonus files list every game of the study: leave out the ones paid before (--games-ended-after).');
+    }
     for (const warning of manifest.warnings) console.warn(`Warning: ${warning}`);
     return 0;
   } catch (error) {

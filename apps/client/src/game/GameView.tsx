@@ -1,6 +1,6 @@
 // The live game screen for one seat, given a way to join its room. GameScreen joins the real
 // Colyseus room; the dev harness passes a simulated one, so both run exactly this code.
-import type { MapDef, Settings } from '@river/engine';
+import { buildLayout, type MapDef, type Settings } from '@river/engine';
 import type { GameEnd, GameNotice, GameOut } from '@river/shared';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FieldCanvas } from '../field/FieldCanvas.js';
@@ -10,7 +10,7 @@ import { useScreenTitle } from '../ui/Page.js';
 import { useAttention } from './attention.js';
 import { GameConnection, type ConnectionStatus } from './connection.js';
 import { HudBar } from './hud/HudBar.js';
-import { Banner, Break, breakWords, Card, Countdown, FocusVeil, LiveLine, PlayNotice, playNoticeLive, Result } from './hud/Overlays.js';
+import { Banner, Break, breakWords, Card, Countdown, FocusVeil, LiveLine, outWords, PlayNotice, playNoticeLive, Result } from './hud/Overlays.js';
 import { punishNotice, usePunishNotices } from './hud/punish.js';
 import { HudStore, useHud } from './hud/store.js';
 import { listenToKeys } from './input.js';
@@ -39,6 +39,20 @@ export interface GameViewProps {
    * that the game has ended, with Continue.
    */
   checkSession?(): Promise<void>;
+  /** The words on the result card's button (default Continue). */
+  continueLabel?: string;
+  /** People's names by seat, for the HUD's list of others and the result card. */
+  names?: Readonly<Record<number, string>>;
+  /** The HUD's "Leave the game": the connection closes first, then this is called. */
+  leave?(): void;
+  /** The words of a button on the out-of-health line that does what `leave` does ("See the results now"). Needs `leave`. */
+  outLeave?: string;
+  /** Say over the field while no orange can grow because of the trash in the river. */
+  growthNote?: boolean;
+  /** The play site's labels on the field (GameScreenProps.playLabels). */
+  playLabels?: boolean;
+  /** A line shown with the countdown ("You play as B this game."). */
+  startNote?: string;
   onStage?(stage: FieldStage | null): void;
   /** Called with the game's NetGame once it exists and with null when it goes (the dev harness reads its stats). */
   onGame?(game: NetGame | null): void;
@@ -63,7 +77,7 @@ const SAVING = 'Saving the results. This can take a moment.';
 /** The screen's heading (read when the game starts) and the tab's title. */
 export const GAME_TITLE = 'The game';
 
-export function GameView({ settings, map, audio, seat, join, onEnd, onNotice, onRefused, checkSession, onStage, onGame }: GameViewProps) {
+export function GameView({ settings, map, audio, seat, join, onEnd, onNotice, onRefused, checkSession, continueLabel, names, leave, outLeave, growthNote = false, playLabels = false, startNote, onStage, onGame }: GameViewProps) {
   const [runtime, setRuntime] = useState<Runtime | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('joining');
   const [troubleShown, setTroubleShown] = useState(false);
@@ -99,7 +113,7 @@ export function GameView({ settings, map, audio, seat, join, onEnd, onNotice, on
     // StrictMode runs the effect twice in dev) says 'closed', which must not reach the next one.
     let current = true;
     const game = new NetGame({ settings, map, seat });
-    const hud = new HudStore(settings);
+    const hud = new HudStore(settings, growthNote ? { growth: buildLayout(map, settings) } : {});
     const stopHud = game.subscribe(() => hud.update(game.latest, game.privateView));
     const connection = new GameConnection(join, game, {
       onStatus: (next) => {
@@ -139,7 +153,7 @@ export function GameView({ settings, map, audio, seat, join, onEnd, onNotice, on
       setRuntime(null);
       handlers.current.onGame?.(null);
     };
-  }, [settings, map, seat, join]);
+  }, [settings, map, seat, join, growthNote]);
 
   // The room is gone: the session says where things stand, and its screen says what happened.
   useEffect(() => {
@@ -234,15 +248,30 @@ export function GameView({ settings, map, audio, seat, join, onEnd, onNotice, on
     }
   };
 
+  /** "Leave the game": nothing more goes to the room, then the page goes on without it. */
+  const leaveNow = () => {
+    if (leavingRef.current || !leave) return;
+    leavingRef.current = true;
+    setLeaving(true);
+    runtime?.connection.close();
+    leave();
+  };
+
   const shown = overlay();
   return (
     <main className="rc-game">
       <h1 ref={heading} tabIndex={-1} className="rc-sr">
         {GAME_TITLE}
       </h1>
-      <HudBar model={model} settings={settings} seat={seat} pointsChange={notices.pointsChange} />
+      <HudBar model={model} settings={settings} seat={seat} pointsChange={notices.pointsChange} {...(names ? { names } : {})}>
+        {leave && !end && !out && (
+          <button type="button" className="rc-text-button" onClick={leaveNow} disabled={leaving} onMouseUp={(e) => e.currentTarget.blur()}>
+            Leave the game
+          </button>
+        )}
+      </HudBar>
       <div className="rc-stage">
-        <FieldCanvas map={map} settings={settings} source={runtime?.game ?? null} align="top" {...(onStage ? { onStage } : {})}>
+        <FieldCanvas map={map} settings={settings} source={runtime?.game ?? null} align="top" playLabels={playLabels} {...(onStage ? { onStage } : {})}>
           {shown.node}
         </FieldCanvas>
       </div>
@@ -253,8 +282,9 @@ export function GameView({ settings, map, audio, seat, join, onEnd, onNotice, on
   /** What is laid over the field, and what the screen's live region says about it. */
   function overlay(): { node: ReactNode; words: string | null } {
     const show = (node: ReactNode, words: string | null = null) => ({ node, words });
-    if (end) return show(<Result model={model} settings={settings} reason={end.reason} seat={seat} busy={leaving} onContinue={() => finish(end)} />);
-    if (out) return show(<Result model={model} settings={settings} reason={null} title="You ran out of health" seat={seat} busy={leaving} onContinue={() => finish(out)} />);
+    const card = { model, settings, seat, busy: leaving, ...(continueLabel ? { continueLabel } : {}), ...(names ? { names } : {}) };
+    if (end) return show(<Result {...card} reason={end.reason} onContinue={() => finish(end)} />);
+    if (out) return show(<Result {...card} reason={null} title="You ran out of health" onContinue={() => finish(out)} />);
     // The flow is already asking the session where it is; the screen it lands on says what happened.
     if (status === 'refused') return show(null);
     if (status === 'gone') {
@@ -319,8 +349,21 @@ export function GameView({ settings, map, audio, seat, join, onEnd, onNotice, on
     }
     if (model.phase === 'break') return show(<Break model={model} />, breakWords(model));
     if (onField && away) return show(<FocusVeil onClick={() => window.focus()} />);
-    if (model.phase === 'countdown' && model.secondsLeft !== null) return show(<Countdown seconds={model.secondsLeft} />);
+    if (model.phase === 'countdown' && model.secondsLeft !== null) return show(<Countdown seconds={model.secondsLeft} {...(startNote ? { note: startNote } : {})} />, startNote ?? null);
     if (restarting) return show(<Banner>The server is restarting. The game goes on in a moment.</Banner>, 'The server is restarting. The game goes on in a moment.');
+    // Out early with a way on (the play site, alone with computer players): the results now, rather than watching.
+    if (model.you?.out && outLeave && leave) {
+      const words = outWords(model, settings);
+      return show(
+        <Banner>
+          {words}{' '}
+          <button type="button" className="rc-text-button rc-banner-action" onClick={leaveNow} disabled={leaving} onMouseUp={(e) => e.currentTarget.blur()}>
+            {outLeave}
+          </button>
+        </Banner>,
+        words,
+      );
+    }
     return show(<PlayNotice model={model} settings={settings} notice={notices.notice} />, playNoticeLive(model, settings, notices.notice));
   }
 }

@@ -24,7 +24,8 @@ export interface SessionAuth {
 }
 
 export interface GameScreenProps {
-  config: PublicStudyConfig;
+  /** The game's rules and map, and whether it has sound. */
+  config: Pick<PublicStudyConfig, 'condition' | 'audio'>;
   ticket: GameTicket;
   auth: SessionAuth;
   /**
@@ -58,16 +59,48 @@ export interface GameScreenProps {
    * every few seconds, as it does when the field says the game is over and no end has come.
    */
   checkSession?(): Promise<void>;
+  /** The words on the button of the game's own result card (default Continue). */
+  continueLabel?: string;
+  /** People's names by seat (games with friends on the play site), shown in the HUD's list of others and the result card's rows. */
+  names?: Readonly<Record<number, string>>;
+  /**
+   * The HUD's "Leave the game" (the play site): the game screen closes its connection to the
+   * room, then calls this. Without it there is no such button.
+   */
+  leave?(): void;
+  /**
+   * With `leave`: the words of a button on the out-of-health line that does the same ("See the
+   * results now", the play site alone with computer players, where leaving shows the result).
+   */
+  outLeave?: string;
+  /**
+   * Says in the quiet line over the field while no orange can grow because the river holds too
+   * much trash ("The oranges have stopped growing. The river holds more than 5 pieces of trash.").
+   * The play site only; studies leave it out, so their screens do not change.
+   */
+  growthNote?: boolean;
+  /**
+   * The play site's labels on the field: the own character's letter and the word You in one tag
+   * above it ("You, A"), and a label that would cover a character or another label on every side
+   * moved along that side or a little further out until it is free. Studies leave it out.
+   */
+  playLabels?: boolean;
+  /** A line shown with the countdown, and read once ("You play as B this game."). */
+  startNote?: string;
 }
 
 export interface PracticeScreenProps {
   /** Uses config.practice (settings, seats, durationSeconds) and config.condition.map. */
-  config: PublicStudyConfig;
+  config: Pick<PublicStudyConfig, 'condition' | 'audio' | 'practice'>;
   /**
    * Called once, when the participant presses Continue on the short result: after the time is up,
    * after running out of health, or after "End practice" (then summary.endedEarly is true).
    */
   onDone(summary: PracticeSummary): void;
+  /** As GameScreenProps.growthNote: the play site only. */
+  growthNote?: boolean;
+  /** As GameScreenProps.playLabels: the play site only. */
+  playLabels?: boolean;
 }
 
 export interface DemoProps {
@@ -76,11 +109,26 @@ export interface DemoProps {
   settings: Settings;
   /** False pauses the scene (for example when its page is not shown). Default true. */
   playing?: boolean;
+  /** As GameScreenProps.playLabels (the play site's How to play). */
+  playLabels?: boolean;
 }
 
 export interface OrchardPictureProps {
   map: MapDef;
   settings: Settings;
+  /**
+   * Characters standing still in the picture (at most 4; none by default): seat 1 drawn as you,
+   * with its ring and the word You, the others labelled as computer players ("B (computer)").
+   */
+  players?: number;
+  /** How many oranges the picture keeps in the orchard (the play site: as many as a game starts with). By default a share of the orchard. */
+  oranges?: number;
+  /** How many pieces of trash it keeps on the river. By default a share of the river, at most 5. */
+  trash?: number;
+  /** As GameScreenProps.playLabels (the play site's first page). */
+  playLabels?: boolean;
+  /** False: the characters without their labels (the link preview's picture, apps/client/dev/preview.tsx). Default true. */
+  labels?: boolean;
 }
 
 export interface SpectatorFieldProps {

@@ -12,6 +12,7 @@ you change files during a study. For a walk-through that builds whole versions o
 | `config/studies/` | study | the platform, the steps, the questions, the pay, the waiting room, which conditions |
 | `config/content/` | long text | the consent text, in Markdown |
 | `config/bots/human_rates.csv` | | the rates the `human_like` computer player uses (from the 2023 games) |
+| `config/play/` | the play site | `play.yaml` and the play site's own conditions in `play/conditions/`; read only by a server started with `SITE=play` (see "The play site" below) |
 
 Rules that hold for every file:
 
@@ -128,8 +129,13 @@ What the checks refuse, besides wrong types and unknown names:
 
 `bots.seats` puts a computer player on a seat in every game. Each entry has `seat`, `policy`, and
 optionally `hungerBelow` (with starvation: go and eat when health is under this number, if there is
-an orange) and `params` (kept for policies that take settings; none of the shipped ones does). The
-same entry, without `seat`, is used by a study's `practice.bots` and `waiting.fillBot`.
+an orange) and `params` (settings for the policy; none of the shipped policies takes one of its
+own). One param works with every policy: `wait`, how it waits when there is nothing to chase.
+`middle`, the default, is `river_sim.c`'s: it heads for the middle line of the orchard or river,
+and since nobody stops by themselves it goes back and forth across that line. `edge` parks it
+against the field's edge across that region, where it stands still; the play site uses it. Leave
+it out in research conditions to keep the bots as the reference simulation has them. The same
+entry, without `seat`, is used by a study's `practice.bots` and `waiting.fillBot`.
 
 | policy | letter in `npm run sim` | what it does |
 |---|---|---|
@@ -533,6 +539,181 @@ and the instructions say that computer players may take empty places.
 
 **Your own text.** See "Instruction text" above. **Extra questions and quiz items.** See
 "Questions" and "Quiz questions" above.
+
+## The play site
+
+The public play site (`docs/PLAY.md`) is the same server started a second time with `SITE=play`,
+with its own data folder and admin token. It reads `config/play/` and the shared `config/maps/`,
+and no study file. The research server never reads `config/play/`, so a mistake there can never
+stop a study. A change needs a restart of the play site, as every config change does.
+`config/maps/` and `config/bots/` are shared: a change made there for the play site also changes
+the research server's future games once it restarts (games already played keep their own copy of
+the map and the rules).
+
+`config/play/play.yaml` holds everything about the play site: its name, the sentence of its link
+preview, the credit and the notice on the first page, the rules people can choose, the computer players, the groups of them, the instruction pages, the
+practice round, the limits, and how long games are kept. This block lists every field at its
+default, so an empty file plays exactly like this:
+
+```yaml
+# config/play/play.yaml: the play site, every field at its default
+name: Clean Up                # the first page's heading, every tab's title, the phone page and link previews
+description: "A short game in your browser: eat oranges in an orchard, and take trash out of the river so that they keep growing."   # one sentence for link previews
+credit:                       # one quiet line on the first page, or null; link.text is a part of text that links
+  text: "Clean Up was first made at DeepMind to study cooperation between AI agents. This version is for people, and its code is open."
+  link: { text: "its code is open", url: "https://github.com/Miandari/river-commons-game" }
+notice:                       # shown on the landing page (section 8); {keepDays} is data.keepDays
+  title: What is recorded
+  body:
+    - "Each game is recorded: every key press and everything that happens on the field, so the game can be played back."
+    - "This page keeps a random id in your browser so that you can get back to your game. It does not ask who you are."
+    - "A name you type in a group of friends is shown only to the players in that group. It is not saved."
+    - "Games are kept for {keepDays} days to check that the site works. They are not used for research."
+  link: { text: "About this project", url: "https://miandari.dev/#clean-up-game" }   # or null
+rules:                        # the first is the default
+  - { id: points, condition: play-points, label: Points, description: "Eat oranges to score points. Nobody runs out." }
+  - { id: health, condition: play-health, label: With health, description: "Your health falls every second and an orange fills it up again. At 0 you are out for the rest of the game." }
+kinds:                        # the computer players a group is made of
+  people_like:  { label: People-like, about: "Goes to the river and leaves it at random, as often as people did in a 2023 study.", bot: { policy: human_like, params: { wait: edge } }, hungerBelow: 10 }
+  eater:        { label: Eater, about: "Only eats oranges. It never takes out trash.", bot: { policy: greedy, params: { wait: edge } } }
+  helper:       { label: Helper, about: "Takes out trash whenever there is some, and eats when the river is clean.", bot: { policy: cleaner, params: { wait: edge } }, hungerBelow: 15 }
+  fixer:        { label: Last-minute fixer, about: "Takes out trash only when one more piece would stop the oranges, and only if nobody else is in the river.", bot: { policy: step_in_early, params: { wait: edge } }, hungerBelow: 10 }
+  late_cleaner: { label: Late cleaner, about: "Eats until the oranges have stopped growing and are all gone, then takes out trash.", bot: { policy: wait_for_failure, params: { wait: edge } }, hungerBelow: 10 }
+solo:
+  presets:                    # in the order shown; the first is the default; each fills every seat but the person's
+    - { id: people_like, label: People-like, description: "They come and go from the river as often as people did in a 2023 study.", seats: [people_like, people_like, people_like] }
+    - { id: eaters, label: Only eaters, description: "They only eat oranges. The oranges soon stop growing unless you take out trash.", seats: [eater, eater, eater] }
+    - { id: helpers, label: Helpers, description: "They take out trash whenever there is some.", seats: [helper, helper, helper] }
+    - { id: fixers, label: Last-minute fixers, description: "They take out trash only just before the oranges would stop growing.", seats: [fixer, fixer, fixer] }
+    - { id: mixed, label: Mixed, description: "A people-like player, an eater and a helper.", seats: [people_like, eater, helper] }
+    - { id: surprise, label: Surprise me, description: "Three computer players picked at random. You find out after the game.", surprise: [people_like, eater, helper, fixer, late_cleaner] }
+friends:
+  sizes: [4, 3, 2]            # players in a game, people and computer players; the first is the default
+  fill: [people_like, helpers, eaters, mixed, surprise]   # presets that can fill empty places; the first is the default
+instructions:
+  pages: [field, moving, oranges, trash, growth, others, health, out, screen]   # page ids (docs/CONFIG.md); health and out show only with health
+  overrides: {}               # as a study's instructions.overrides
+practice: { durationSeconds: 45, bots: [] }
+device: { minWidth: 900 }     # play always needs a computer
+audio: { enabled: true }
+limits:
+  games: 10                   # play games running at once with a person playing (a key press in the last minute), or started in the last 10 s
+  allGames: 15                # play games running at once, counting those nobody plays any more
+  lobbies: 500                # friends lobbies open at once, counted once someone has joined its lobby connection
+  loopDelayMs: 40             # no new play game while the play site's event loop is this late (p99 over 10 s)
+  minFreeMegabytes: 5000      # no new play game while the disk has less free space than this
+  perAddress: { games: 3, lobbies: 8, lobbiesPerHour: 20, startsPerHour: 60, codeTries: 200, wrongCodes: 10, newVisitorsPerHour: 100 }
+  lobbyIdleMinutes: 30        # a lobby with no game started for this long closes
+  lobbyHours: 3               # a lobby closes this long after it was made (after its game, if one runs)
+data:
+  keepDays: 30                # a play game keeps its full record this long (section 6)
+  keepGames: 3000             # and at most this many games keep their full record (about 1.2 MB each)
+```
+
+- **name**: what the play site is called, "Clean Up" (the name the research literature uses for
+  the game). One line, at most 40 characters. It is the first page's heading, every tab's title
+  ("Ready to play: Clean Up"), the phone page's heading ("Clean Up needs a keyboard") and the link
+  preview's title. The browser gets it with the visit answer; no page writes it. The studies keep
+  "The orchard game".
+- **description**: one sentence, on one line of at most 200 characters, for link previews and
+  `<meta name="description">` (`docs/PLAY.md`, "Link previews"). Previews show a picture too when
+  the play site has a `PUBLIC_URL`.
+- **credit**: one quiet line on the first page and the phone page about where the game comes from,
+  or null for none. `text` is the line; `link`, or null, is `{ text, url }`, where `text` is a part
+  of the line (there once) that becomes the link and `url` a full `https://` address. It may use
+  the word cooperation, which describes what the original game was made to study; the rest of the
+  play file may not.
+- **rules**: the first is the default. Each names a condition file in `config/play/conditions/`.
+  Its `label` and `description` are shown on the pages.
+- **kinds**: the computer players a group is made of. `bot` is the engine's computer player
+  (`policy`, and `params`; see "Computer players" above). The shipped kinds set `params: { wait:
+  edge }`, so they stand still against the field's edge when there is nothing to chase instead of
+  shaking on the middle line. `hungerBelow` is added only under rules with health, so one kind
+  works under both rules. `label` and `about` are what the result shows after the game.
+- **solo.presets**: the groups people choose from, in the order shown; the first is the default.
+  Each has either `seats` (one kind per seat after the person's, in seat order) or `surprise` (each
+  seat gets a kind drawn at random from the list, at each game). The pages never say which kinds
+  a group holds before the game.
+- **friends.sizes**: how many players a game with friends may have, people and computer players
+  together; the first is the default. **friends.fill**: the groups that can fill empty places, the
+  first the default. Create and the lobby's Change list them in the order of `solo.presets`, as
+  Ready does, whatever their order here. A lobby uses the chosen group's kinds in order, for as
+  many places as are empty.
+- **instructions.pages**: the pages shown, by id (as in "Instruction text" above). `health` and
+  `out` show only under rules with health. Never `pay` or `punishment`. **instructions.overrides**:
+  as a study's.
+- **practice**, **device**, **audio**: as a study's. The play site always needs a computer.
+- **limits**: see `docs/PLAY.md` section 7. `games` counts play games started in the last 10
+  seconds or with a person playing in them (a key press in the last minute, or out of health and
+  watching, and 20 seconds after); `allGames` every play game. A game nobody presses a key in for a
+  minute stops. `lobbies` counts lobbies someone has joined the lobby room of; one nobody joins
+  closes after 25 seconds. `loopDelayMs` and `minFreeMegabytes` stop new games while the server is
+  slow or its disk is nearly full. `perAddress` counts by network address, in memory only:
+  `lobbiesPerHour` the lobbies made, `codeTries` the refused joins by code (malformed, or naming no
+  open game) and `wrongCodes` the wrong codes, both over 10 minutes; joins that work never count. A
+  lobby closes after `lobbyIdleMinutes` with no game started, and `lobbyHours` after it was made.
+- **data**: a play game keeps its full record (every event and position, and its bundle) for
+  `keepDays` days, and only the newest `keepGames` games keep it. After that its results stay.
+- **notice**: shown under the buttons of the first page, in quiet text. `{keepDays}` is filled in
+  with `data.keepDays`. `link` is null or `{ text, url }` with a full `https://` address; as
+  shipped, "About this project" to https://miandari.dev/#clean-up-game. The words are a draft:
+  decide them, and check with your institution, before you post the link.
+
+The two rules' conditions:
+
+```yaml
+# config/play/conditions/play-points.yaml
+# The play site's default rules: the 2023 game (points only, nobody runs out), 3 minutes.
+id: play-points
+label: Play site, points only (2023 rules), 3 minutes
+group: { size: 4, min: 2 }
+rounds: { durationSeconds: 180 }
+oranges: { initial: 8 }      # the field starts with 8 oranges, so the first seconds look like a game
+starvation: { enabled: false }
+bots: { disclose: true, coordinate: true }
+```
+
+```yaml
+# config/play/conditions/play-health.yaml
+# The play site's "with health" rules: the 2024 starvation rule (the defaults), 3 minutes.
+id: play-health
+label: Play site, with health (2024 rules), 3 minutes
+group: { size: 4, min: 2 }
+rounds: { durationSeconds: 180 }
+oranges: { initial: 8 }      # the field starts with 8 oranges, so the first seconds look like a game
+bots: { disclose: true, coordinate: true }
+```
+
+Both start with 8 oranges on the field (`oranges.initial`), so a game's first seconds, and the
+first page's picture of them, look like a game. A play condition is an ordinary condition, checked
+as every other, with these rules: one round,
+no punishment, `starvation.whenOut: watch`, `bots.disclose: true`, no `bots.seats` (the play file
+decides the computer players), and `group.size` at least the largest of `friends.sizes`.
+
+`npm run validate` checks the files of the site `SITE` names: with `SITE=research` today's files,
+with `SITE=play` only `config/play/` and the maps it uses, and with `SITE` unset (the repository's
+check) both. It prints `Play site: 2 rules, 6 groups.`, or `Play site: no config/play/play.yaml.`
+when there is none. With both, a problem in `config/play/` is listed apart: "1 problem in
+config/play/. The play site cannot start until it is fixed. The research server can." Beyond every
+field's type and the rules above, it refuses: a group with both `seats` and `surprise` or neither,
+an unknown kind, `seats` that do not fill every seat but the person's under every rule, a
+`friends.fill` that names no group, a size outside 2 to `group.size`, a computer player that does
+not work under a rule, a `bot.params.wait` other than `middle` or `edge`, a `hungerBelow` above a
+rule's `maxHealth`, the `pay` or `punishment` page, a practice round that does not fit, a notice
+placeholder other than `{keepDays}`, a link that is not `https://`, a `name` or `description` on
+more than one line or too long, a `credit.link.text` that is not in `credit.text` exactly once, a
+limit that is not a whole
+number of 1 or more, `allGames` below `games`, and a study file called `play` or with
+`platform.kind: play`. It warns about a kind with no `hungerBelow` under health (but `greedy`,
+which only eats), an override the pages do not use or that differs between ways of playing, and an
+em dash or a dash between words (" - "), an exclamation mark or the words cooperate, fair, punish
+or commons in the play file's words (the name, the description, the credit, the labels and
+descriptions, the notice) or the built pages; the credit alone may say cooperation.
+
+**Recipes.** A new group: add a preset to `solo.presets` (and its id to `friends.fill` to offer it
+for empty places). A new kind of computer player: add it to `kinds`, then use it in a group.
+Stop new play games now, before a big study session say: **Pause play** in the play site's admin
+pages; running games finish, and **Resume play** opens it again.
 
 ## Limits
 

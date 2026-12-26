@@ -1,6 +1,6 @@
 // Turns bot decisions into inputs. Bots decide 5 times a second, each with its own random
 // stream, and act only through the same Input objects a person sends.
-import type { ItemKind } from '../map/index.js';
+import { regionAt, type ItemKind } from '../map/index.js';
 import { isHeld } from '../modules/index.js';
 import { isFree, movePlayer, type Body } from '../movement.js';
 import { random, rngHandle, STREAMS } from '../rng.js';
@@ -17,6 +17,8 @@ interface Turn {
   player: PlayerState;
   decision: BotDecision;
   target: Point | null;
+  /** The target is the seek's `otherwise` point: there was nothing to chase. */
+  waiting: boolean;
 }
 
 /**
@@ -30,23 +32,25 @@ export function botInputs(state: GameState): Input[] {
   if (seats.length === 0) return [];
 
   const view = publicView(state);
-  const turns: Turn[] = seats.map((player) => ({ player, decision: decide(state, player, view), target: null }));
+  const turns: Turn[] = seats.map((player) => ({ player, decision: decide(state, player, view), target: null, waiting: false }));
   resolveSeeking(state, turns, view.items);
 
   const inputs: Input[] = [];
-  for (const { player, decision, target } of turns) {
+  for (const { player, decision, target, waiting } of turns) {
     const bot = state.bots[player.seat]!;
     const free = state.phase === 'playing' && !isHeld(state, player);
     const seen = bot.lastSeen;
     const moved = seen ? Math.abs(player.x - seen.x) + Math.abs(player.y - seen.y) : Infinity;
     const stuck = free && (player.dir ?? player.queued) !== null && moved < state.world.step / 2;
     bot.lastSeen = { x: player.x, y: player.y };
-    let dir = decision.kind === 'press' ? decision.dir : target ? navigate(state.world, state.layout, player, target) : null;
+    const parked = waiting && target && bot.config.params?.wait === 'edge' ? parkDirection(state, player, target) : null;
+    let dir = decision.kind === 'press' ? decision.dir : parked ?? (target ? navigate(state.world, state.layout, player, target) : null);
     // Players block without pushing. A bot that has not moved since its last decision and would go
     // on pushing, wait for a queued turn (it never comes while standing still), or press nothing
-    // because it has arrived, steps aside: otherwise two bots can block each other for good.
-    const waiting = dir === null || dir === player.dir || dir === player.queued;
-    if (target && stuck && waiting) dir = sidestep(state, view, player, target, dir === null) ?? dir;
+    // because it has arrived, steps aside: otherwise two bots can block each other for good. A
+    // parked bot stands still on purpose.
+    const pushing = dir === null || dir === player.dir || dir === player.queued;
+    if (target && stuck && pushing && !parked) dir = sidestep(state, view, player, target, dir === null) ?? dir;
     if (dir && dir !== (player.queued ?? player.dir)) inputs.push({ seat: player.seat, kind: 'dir', dir, seq: ++bot.seq });
     if (decision.punish && state.settings.punishment.enabled) inputs.push({ seat: player.seat, kind: 'punish', seq: ++bot.seq });
   }
@@ -113,8 +117,29 @@ function resolveSeeking(state: GameState, turns: Turn[], items: readonly PublicI
     if (d.kind === 'goto') turn.target = { x: d.x, y: d.y };
     else if (d.kind === 'seek' && !turn.target && d.otherwise) {
       turn.target = { x: d.otherwise.x ?? turn.player.x, y: d.otherwise.y ?? turn.player.y };
+      turn.waiting = true;
     }
   }
+}
+
+/**
+ * The press of a bot with `params.wait: edge` that waits in a region with nothing to chase: once
+ * inside the orchard or river its wait point is in, toward the field's bound across the region
+ * (the nearer one), so it parks against the bound and stands still. Players never stop by
+ * themselves, so a bot sent to the middle line overshoots it between decisions and turns back
+ * and forth for as long as it waits. Null while the bot is still on its way there.
+ */
+function parkDirection(state: GameState, player: PlayerState, target: Point): Direction | null {
+  const region = regionAt(state.layout, target.x, target.y);
+  if (!region || regionAt(state.layout, player.x, player.y) !== region) return null;
+  const r = region.rect;
+  const b = state.world.bounds;
+  if (r.xMax - r.xMin >= r.yMax - r.yMin) {
+    const middle = (r.yMin + r.yMax) / 2;
+    return middle - b.yMin <= b.yMax - middle ? 'down' : 'up';
+  }
+  const middle = (r.xMin + r.xMax) / 2;
+  return middle - b.xMin <= b.xMax - middle ? 'left' : 'right';
 }
 
 /**

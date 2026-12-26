@@ -42,13 +42,27 @@ const onOrangeModes = z.discriminatedUnion('mode', [
 ]);
 const onOrange = withDefaultMode<typeof onOrangeModes, { amount?: number }>('reset', onOrangeModes);
 
-const botParams = z.record(z.string(), z.union([z.number(), z.string(), z.boolean()]));
+/**
+ * How a computer player waits when it has nothing to chase (params.wait). `middle`, the default,
+ * is river_sim.c's: it heads for the middle line of the orchard or river, and since nobody ever
+ * stops by themselves it goes back and forth across it. `edge` parks it against the field's bound
+ * across that region, where it stands still (the play site's kinds use it).
+ */
+export const BOT_WAIT_STYLES = ['middle', 'edge'] as const;
+export type BotWaitStyle = (typeof BOT_WAIT_STYLES)[number];
+
+/** A computer player's params: free settings for its policy, and `wait` for every policy. */
+export const BotParamsSchema = z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])).superRefine((params, ctx) => {
+  if (params.wait !== undefined && !(BOT_WAIT_STYLES as readonly unknown[]).includes(params.wait)) {
+    ctx.addIssue({ code: 'custom', path: ['wait'], message: `must be ${BOT_WAIT_STYLES.join(' or ')}` });
+  }
+});
 
 export const BotSeatSchema = z.strictObject({
   seat: wholeAtLeast(1),
   policy: z.string().min(1),
   hungerBelow: positive().optional(),
-  params: botParams.optional(),
+  params: BotParamsSchema.optional(),
 });
 
 const MOVEMENT_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];

@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 export const PORT = process.env.A11Y_PORT ?? '2660';
 export const BASE = `http://localhost:${PORT}`;
+/** The play site's server (playwright.config.ts). */
+export const PLAY_BASE = `http://localhost:${process.env.A11Y_PLAY_PORT ?? '2697'}`;
 export const ADMIN_TOKEN = 'a11y-admin-token-0123456789';
 export const OUT = process.env.A11Y_OUT ?? join(process.cwd(), 'a11y-out');
 export const CONFIG_DIR = process.env.A11Y_CONFIG_DIR ?? join(process.cwd(), 'config');
@@ -36,8 +38,8 @@ export function prolificLink(study: string, ids: ProlificIds = newIds()): string
   return `${BASE}/s/${study}?${query}`;
 }
 
-export async function admin(method: 'GET' | 'POST', path: string): Promise<unknown> {
-  const response = await fetch(`${BASE}/api/admin${path}`, { method, headers: { authorization: `Bearer ${ADMIN_TOKEN}` } });
+export async function admin(method: 'GET' | 'POST', path: string, base = BASE): Promise<unknown> {
+  const response = await fetch(`${base}/api/admin${path}`, { method, headers: { authorization: `Bearer ${ADMIN_TOKEN}` } });
   if (!response.ok) throw new Error(`admin ${method} ${path}: ${response.status} ${await response.text()}`);
   return response.json();
 }

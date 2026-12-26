@@ -1,0 +1,11 @@
+# The play site's "with health" rules for the a11y suite's game states: a 1-minute game after a
+# 3-second countdown, with the river too full of trash from the start for the oranges to grow (the
+# default rule stops them above 5 pieces). So the growth note shows at once, and a player who stands
+# still runs out of health after 30 seconds, with half the game still to go.
+id: e2e-play-health-full
+label: Play site end-to-end tests, with health and a full river, 1 minute
+group: { size: 4, min: 2 }
+rounds: { durationSeconds: 60, countdownSeconds: 3 }
+oranges: { initial: 30 }
+trash: { initial: 8 }
+bots: { disclose: true, coordinate: true }

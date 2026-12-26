@@ -1,11 +1,12 @@
-// Messages between the browser and the two Colyseus rooms (SPEC 10): the game room and the queue.
+// Messages between the browser and the Colyseus rooms (SPEC 10): the game room and the queue. The
+// play site's lobby room is in play.ts.
 // Names are constants so both sides use the same strings; client payloads have zod schemas so the
 // server can check every message before it touches the game.
 import type { EndReason, EventName, GameEvent, PrivateView, PublicView } from '@river/engine';
 import { z } from 'zod';
 import type { Outcome, StepName } from '../steps.js';
 
-export const ROOMS = { game: 'game', queue: 'queue' } as const;
+export const ROOMS = { game: 'game', queue: 'queue', lobby: 'lobby' } as const;
 
 /** Why a browser said the game was hidden (see the visibility message). */
 export const VISIBILITY_REASONS = ['hidden', 'blur'] as const;

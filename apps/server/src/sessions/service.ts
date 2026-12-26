@@ -17,6 +17,7 @@ import {
   validateAnswers,
   type CreateSessionRequest,
   type CreateSessionResponse,
+  type DeviceInfo,
   type DeviceProblem,
   type Finish,
   type NoGroupReason,
@@ -201,6 +202,57 @@ export class SessionService {
     if (!tab) throw fail('invalid', { message: NO_TAB_MESSAGE });
     if (session.tab !== tab) throw fail('taken_over');
     return session;
+  }
+
+  // ---------------------------------------------------------------- the play site
+
+  /**
+   * A session for one person in one game of a study whose people come with no link (the play
+   * site's study `play`), at the waiting step, ready to be seated. Its participant id is its own
+   * id: there is no platform id. Returns the session and its first token.
+   */
+  startUnlinked(studyId: string, conditionId: string, entry: { tab: string; device: DeviceInfo }): { sessionId: string; token: string } {
+    const loaded = this.catalog.requireStudy(studyId);
+    const now = this.now();
+    return this.run(() => {
+      const id = newSessionId();
+      this.db.sessions.insert({
+        id,
+        studyId,
+        platform: loaded.study.platform.kind,
+        participantId: id,
+        platformIds: {},
+        conditionId,
+        step: 'waiting',
+        tab: entry.tab,
+        device: entry.device,
+        deviceProblems: deviceProblems(loaded.study.device, entry.device),
+        studyHash: this.catalog.versionHash(studyId),
+        at: now,
+      });
+      return { sessionId: id, token: this.tokenFor(id, null, now) };
+    });
+  }
+
+  /** This browser's token for the session: the one it holds if it belongs to the session, else a new one. */
+  browserToken(sessionId: string, presented: string | null): string {
+    return this.tokenFor(sessionId, presented, this.now());
+  }
+
+  /**
+   * The session is now open in `tab`: a takeover row, and the takeover event, so the rooms close
+   * the old tab's connection. Nothing changes when it is open there already.
+   */
+  moveTab(sessionId: string, tab: string): void {
+    const session = this.record(sessionId);
+    if (session.tab === tab) return;
+    const now = this.now();
+    this.run(() => {
+      this.db.connections.add({ sessionId, gameId: null, place: 'http', kind: 'takeover', at: now, detail: { tab, previousTab: session.tab } });
+      this.db.sessions.setTab(sessionId, tab, now);
+      const event = { sessionId, tab, previousTab: session.tab };
+      this.queued.push(() => this.events.emit('takeover', event));
+    });
   }
 
   // ---------------------------------------------------------------- rooms

@@ -100,6 +100,14 @@
   color: var(--quiet);
 }
 
+/* A person's name in a game with friends (16 characters at most): cut short with an ellipsis in a
+   chip, where the bar has little room; the whole name is its title and in its accessible name. */
+.rc-chip-name {
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .rc-key {
   display: inline-flex;
   align-items: center;
@@ -211,6 +219,13 @@
   color: var(--quiet);
 }
 
+/* "You play as B this game." (the play site): worth reading before the keys, so in the text colour. */
+.rc-countdown-note {
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--line);
+  font-weight: 500;
+}
+
 .rc-veil {
   pointer-events: auto;
   position: absolute;
@@ -255,6 +270,34 @@
   border-color: var(--text);
 }
 
+/* A quiet action in the bar ("Leave the game"): underlined text, as tall as the pills beside it. */
+.rc-text-button {
+  min-height: 40px;
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 500 16px/1.5 var(--font-body);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.rc-text-button:hover {
+  text-decoration-thickness: 2px;
+}
+
+.rc-text-button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.rc-text-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 /* The dark pill of the flow screens' main action; the accent fill is kept for Start on the ready check. */
 .rc-button-filled {
   background: var(--text);
@@ -271,6 +314,14 @@
 .rc-button:disabled {
   cursor: default;
   opacity: 0.6;
+}
+
+/* A way on inside the quiet line ("See the results now"): the line lets clicks through to the field, its button takes them. */
+.rc-banner .rc-banner-action {
+  pointer-events: auto;
+  min-height: 0;
+  padding: 0 2px;
+  line-height: 1.5;
 }
 
 /* A quiet line inside the field, near its top edge. */

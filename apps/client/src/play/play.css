@@ -1,0 +1,569 @@
+/* The play site's pages (play.html only): the flow screens' look (flow.css, questions.css), and the
+   few pieces only play has. Colours come from tokens.css. */
+
+/* ---------------------------------------------------------------- buttons that cannot be used now */
+
+/* Start when it cannot start yet: still in the tab order, and the line it points at says why. */
+.button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.button--primary[aria-disabled='true']:hover {
+  background: var(--text);
+}
+
+/* I am ready, pressed: it has done its work, so it steps back to an outlined pill with a filled dot. */
+.button--primary[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--paper);
+  color: var(--text);
+}
+
+.button--primary[aria-pressed='true']::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Quiet actions under the buttons, and inline after a sentence. */
+.play-quiet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin-top: var(--space-4);
+}
+
+.link-button.play-inline-action {
+  min-height: 0;
+  padding: 0;
+  font-weight: 500;
+}
+
+/* ---------------------------------------------------------------- the first page */
+
+.play-landing-actions {
+  margin-top: var(--space-6);
+}
+
+.play-picture {
+  margin-top: var(--space-6);
+}
+
+.play-code {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.play-code-label {
+  display: block;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.play-code-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.play-code-input {
+  flex: 1 1 12rem;
+  width: auto;
+  max-width: 22rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.play-code-status {
+  margin-top: var(--space-2);
+}
+
+.play-problem {
+  margin-top: var(--space-3);
+}
+
+/* What happened to the last game with friends, at the top of the first page and the lobby. */
+.play-note {
+  margin-top: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.play-note > * + * {
+  margin-top: var(--space-3);
+}
+
+/* Where the game comes from: one quiet line above the notice. */
+.play-credit {
+  margin-top: var(--space-6);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+/* What is recorded: quiet, under everything else. */
+.play-notice {
+  margin-top: var(--space-7);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.play-notice > * + * {
+  margin-top: var(--space-2);
+}
+
+.play-notice-title {
+  color: var(--text);
+  font-size: 19px;
+}
+
+/* ---------------------------------------------------------------- choices */
+
+.play-groups {
+  margin-top: var(--space-6);
+}
+
+.play-groups > * + * {
+  margin-top: var(--space-6);
+}
+
+.play-groups > .play-group-note {
+  margin-top: var(--space-2);
+}
+
+.play-group .choices {
+  margin-top: var(--space-3);
+}
+
+.play-card-words {
+  display: grid;
+  gap: 2px;
+}
+
+.play-card-label {
+  font-weight: 500;
+}
+
+.play-card-about {
+  color: var(--quiet);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+/* Create and the lobby's Change: the groups closer together, as on Ready. */
+.play-options-fields > * + *,
+.play-options-fields > .question + .question {
+  margin-top: var(--space-5);
+}
+
+/* "Leave them empty" with its line: the radio sits by the first line. */
+.choice.play-option--about {
+  align-items: flex-start;
+}
+
+.play-option--about input {
+  margin-top: 3px;
+}
+
+/* Which computer players: set in under "Fill them with computer players", between it and "Leave
+   them empty", so it reads as a part of the first. */
+.play-places-choices > .play-list--nested {
+  margin: 2px 0 var(--space-2) var(--space-3);
+  padding-left: var(--space-5);
+  border-left: 1px solid var(--mid);
+}
+
+.play-list--nested .question-text {
+  font-size: 16px;
+}
+
+/* Its groups have short names: three to a row where there is room. */
+.play-list.play-list--nested .play-options {
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+}
+
+.play-card--disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* Ready: the computer players and the rules as compact one-line choices, each list with the chosen
+   one's description under it; the whole screen, Start included, fits a 1280 by 720 window. */
+.play-ready-intro {
+  margin-top: var(--space-4);
+}
+
+.play-ready-groups {
+  margin-top: 20px;
+}
+
+.play-ready-groups > .question + .question {
+  margin-top: var(--space-5);
+}
+
+.play-list .play-options {
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 6px var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.choice.play-option {
+  align-items: center;
+  min-height: 40px;
+  padding-block: 7px;
+}
+
+.play-option input {
+  margin-top: 0;
+}
+
+.play-option-label {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Words that change with a choice, in a cell as tall as the longest they can be (the others are
+   there unseen), so the screen below does not move as the choice changes. */
+.play-steady {
+  display: grid;
+}
+
+.play-steady > * {
+  grid-area: 1 / 1;
+}
+
+.play-steady-size {
+  visibility: hidden;
+}
+
+.play-steady-size::before {
+  content: attr(data-words);
+}
+
+/* The chosen one's description, under its list. */
+.play-option-about {
+  margin-top: var(--space-2);
+  color: var(--quiet);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.play-ready-length {
+  margin-top: var(--space-3);
+}
+
+.actions.play-ready-actions {
+  margin-top: 20px;
+}
+
+/* Short choices (the number of players) side by side. */
+.play-choices-row {
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  max-width: 24rem;
+}
+
+.play-choices-row .play-card {
+  align-items: center;
+  min-height: 40px;
+  padding-block: 7px;
+}
+
+.play-choices-row .play-card input {
+  margin-top: 0;
+}
+
+.play-section-title {
+  font-size: 22px;
+}
+
+/* ---------------------------------------------------------------- results */
+
+.play-players {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+
+.play-player {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.play-player .player-dot {
+  margin-top: 5px;
+}
+
+/* Who, then what they did on the same line, in a column of its own; under it when the entry is
+   too narrow for both. A kind's sentence and running out go on lines of their own below. */
+.play-player-words {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  gap: 2px var(--space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.play-player-title {
+  flex: 0 0 10rem;
+  min-width: 0;
+}
+
+.play-player-stats {
+  flex: 1 1 18rem;
+}
+
+.play-player-more {
+  flex: 1 0 100%;
+}
+
+.play-players-after {
+  margin-top: var(--space-3);
+}
+
+.play-player-title {
+  font-weight: 600;
+}
+
+.play-last {
+  margin-top: var(--space-6);
+}
+
+.play-last .play-players {
+  margin-top: var(--space-3);
+}
+
+.play-note .play-last {
+  margin-top: var(--space-4);
+}
+
+/* ---------------------------------------------------------------- the lobby */
+
+.play-invite {
+  align-items: flex-start;
+}
+
+.play-invite-code {
+  flex: none;
+}
+
+.play-code-big {
+  white-space: nowrap;
+  user-select: all;
+}
+
+.play-invite-link {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+/* On a phone the box is a column (flow.css): the link's part takes its content's height there. */
+@media (max-width: 480px) {
+  .play-invite-link {
+    flex: none;
+    width: 100%;
+  }
+}
+
+.play-invite-link > * + * {
+  margin-top: var(--space-2);
+}
+
+.play-link {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.play-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.play-lobby-players {
+  margin-top: var(--space-5);
+}
+
+.play-places {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.play-place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.play-place:last-child {
+  border-bottom: 0;
+}
+
+/* An empty place: a hollow dot where a player's colour would be. */
+.play-place-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px dashed var(--mid);
+  border-radius: 50%;
+}
+
+.play-place-letter {
+  flex: none;
+  width: 1.1em;
+  font-weight: 600;
+}
+
+.play-place-words {
+  flex: 1;
+  min-width: 0;
+  /* A name of 16 wide characters (cuneiform, say) is wider than the column: it wraps rather than pushing the page sideways. */
+  overflow-wrap: anywhere;
+}
+
+.play-place-name {
+  font-weight: 500;
+}
+
+.link-button.play-place-remove {
+  min-height: 32px;
+  margin-left: auto;
+  padding: 4px 2px;
+}
+
+.play-your-name {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.play-name-input {
+  max-width: 22rem;
+}
+
+.play-saved,
+.play-copy .quiet {
+  min-height: 1.6em;
+}
+
+.play-saved {
+  margin-top: var(--space-2);
+}
+
+/* Start or I am ready, right under the players (whose rows have lines of their own), with the
+   settings under it: in view in a 1280 by 720 window. */
+.play-start {
+  margin-top: var(--space-5);
+}
+
+.play-start-note {
+  margin-top: var(--space-3);
+  color: var(--quiet);
+}
+
+/* Names inside sentences (the start note, the wait line, a removal): long ones wrap. */
+.play-start-note,
+.play-note {
+  overflow-wrap: anywhere;
+}
+
+.play-name-in-line {
+  font-weight: 500;
+}
+
+.play-quiet-line {
+  margin-top: var(--space-5);
+}
+
+/* The phone page: the address written out, to be typed on a computer. */
+.play-phone-link {
+  font-weight: 500;
+}
+
+.play-settings {
+  margin-top: var(--space-4);
+}
+
+.play-change {
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.play-change .play-groups {
+  margin-top: var(--space-4);
+}
+
+.play-leave {
+  margin-top: var(--space-7);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.play-code-inline {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- how to play
+
+   The pages' pictures and demos are kept short enough that Next stays in view in a 1280 by 720
+   window. The field's picture on the first page keeps its proportions: its width follows the
+   height it is held to, and it keeps its rounded corners. */
+.field-picture:not(.play-picture) {
+  border-radius: 0;
+  overflow: visible;
+}
+
+.field-picture:not(.play-picture) > .rc-picture {
+  width: auto;
+  max-height: 36vh;
+  margin-inline: auto;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.demo {
+  margin-top: var(--space-4);
+}
+
+.demo .rc-demo-field {
+  max-height: min(19rem, 24vh);
+}
+
+.actions--after-picture {
+  margin-top: var(--space-5);
+}
+
+/* ---------------------------------------------------------------- other screens */
+
+/* A line said where its button was pressed (the closed screen's Try again). */
+.play-after-button {
+  min-height: 1.6em;
+  margin-top: var(--space-3);
+}

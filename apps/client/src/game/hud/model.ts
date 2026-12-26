@@ -1,7 +1,7 @@
 // What the HUD shows, worked out from the settings, the public view and this seat's private view.
 // The engine already leaves out what a seat may not see; this also checks the hud settings, so
 // nothing shows that the settings do not allow even if a view carried it. Pure: unit-tested.
-import type { PrivateView, PublicView, Settings } from '@river/engine';
+import { cellIndex, growthLimit, type Layout, type PrivateView, type PublicItem, type PublicView, type Settings } from '@river/engine';
 import { keyLabel } from '../input.js';
 
 /** Health under this shows as low (quietly). */
@@ -45,9 +45,16 @@ export interface HudModel {
   punish: { key: string; readyInSeconds: number } | null;
   /** Seconds left that the own player cannot move, or 0. */
   frozenSeconds: number;
+  /** No orange can grow now: too much trash in the river (only when the game asks for the growth note). */
+  growthStopped?: boolean;
 }
 
-export function hudModel(settings: Settings, view: PublicView, own: PrivateView | null): HudModel {
+export interface HudOptions {
+  /** Work out `growthStopped` with this map's regions (the play site's growth note). */
+  growth?: Layout;
+}
+
+export function hudModel(settings: Settings, view: PublicView, own: PrivateView | null, options: HudOptions = {}): HudModel {
   const hud = settings.hud;
   const second = view.tickRate;
   const timerAllowed = view.phase !== 'playing' || hud.timer;
@@ -61,6 +68,7 @@ export function hudModel(settings: Settings, view: PublicView, own: PrivateView 
     punish: null,
     frozenSeconds: 0,
   };
+  if (options.growth) model.growthStopped = view.phase === 'playing' && growthStopped(settings, options.growth, view.items);
   if (!own) return model;
 
   const maxHealth = own.maxHealth ?? settings.starvation.maxHealth;
@@ -96,6 +104,29 @@ export function hudModel(settings: Settings, view: PublicView, own: PrivateView 
   const frozen = own['frozenTicks'];
   if (typeof frozen === 'number' && frozen > 0) model.frozenSeconds = Math.ceil(frozen / second);
   return model;
+}
+
+/**
+ * True when no orchard can grow an orange now: the trash in the rivers that feed each one is over
+ * the growth rule's limit (the engine's own rule, growthAllows, counts the same trash).
+ */
+export function growthStopped(settings: Settings, layout: Layout, items: readonly PublicItem[]): boolean {
+  const limit = growthLimit(settings);
+  if (!Number.isFinite(limit) || layout.orchards.length === 0) return false;
+  const held = new Map<number, number>();
+  for (const item of items) {
+    if (item.kind !== 'trash') continue;
+    const region = layout.regionOfCell[cellIndex(layout, Math.round(item.x), Math.round(item.y))] ?? -1;
+    if (region >= 0) held.set(region, (held.get(region) ?? 0) + 1);
+  }
+  return layout.orchards.every((orchard) => layout.regions[orchard]!.feeds.reduce((sum, river) => sum + (held.get(river) ?? 0), 0) > limit);
+}
+
+/** The growth note's words: the oranges have stopped, and why (with the number when the rule has one). */
+export function growthNoteWords(settings: Settings): string {
+  const growth = settings.oranges.growth;
+  const why = growth.mode === 'limit' ? `The river holds more than ${growth.maxTrash} ${growth.maxTrash === 1 ? 'piece' : 'pieces'} of trash.` : 'The river holds too much trash.';
+  return `The oranges have stopped growing. ${why}`;
 }
 
 /** "1 point", "12 points". */

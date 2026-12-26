@@ -24,6 +24,18 @@ export function summaryText(r: Report, out: string): string {
   lines.push(`  connections table: ${s.connectionRows.perSecond} rows/s, ${s.connectionRows.msPerSecond} ms/s, longest ${s.connectionRows.maxMs} ms`);
   if (r.backups) lines.push(`  database backups: seen in ${r.backups.secondsSeen} s; during them ${r.backups.during.lateTicks} late ticks in ${r.backups.during.seconds} s (loop delay max ${r.backups.during.loopDelayMaxMs} ms), outside ${r.backups.outside.lateTicks} in ${r.backups.outside.seconds} s (max ${r.backups.outside.loopDelayMaxMs} ms)`);
   if (r.db) lines.push(`  database: ${r.db.games} games ${JSON.stringify(r.db.statusAndReason)}, ${r.db.fileMb} MB, ${Math.round(r.db.bytesPerGame / 1024)} kB per game (${r.db.rowsPerGame.events} events, ${r.db.rowsPerGame.positions} positions), archive ${Math.round(r.db.archiveBytesPerGame / 1024)} kB per game; game wall time ${r.db.wallSeconds.min} to ${r.db.wallSeconds.max} s`);
+  if (r.play) {
+    const p = r.play;
+    lines.push(
+      `  ${yes(p.target.pass)} play site: ${p.target.withResult} of ${p.clients} visitors played a whole ${p.gameSeconds}-second game (${p.rules}, ${p.preset}) and got its result; most at once ${p.games.mostAtOnce} (the play file allows ${p.shipped.games} with people, ${p.shipped.allGames} in all); refused ${JSON.stringify(p.games.refused)}; ${p.log.problemCount} problem lines in its log`,
+    );
+    if (p.server) {
+      lines.push(
+        `  play site server: tick p99 ${p.server.tick.p99Ms} ms (max ${p.server.tick.maxMs}), ${p.server.lateTicks} late ticks (${p.server.lateTicksBusy} busy); event loop delay p99 ${p.server.loopDelayMs.p99Mean} ms (worst second ${p.server.loopDelayMs.p99Max}, max ${p.server.loopDelayMs.max}); over the ${p.shipped.loopDelayMs} ms guard in ${p.server.secondsOverLoopGuard} of ${p.server.seconds} s; CPU ${p.server.cpuPercent.mean}%, RSS peak ${p.server.rssPeakMb} MB`,
+      );
+    }
+    lines.push(`  play clients: state gap p99 ${p.clientSide.stateGap.p99Ms} ms, max ${p.clientSide.stateGap.maxMs} ms; ${p.clientSide.missingTicks} ticks missing`);
+  }
   lines.push(`  ${r.pass ? 'PASS' : 'FAIL'}: report in ${out}/report.json`);
   return lines.join('\n');
 }

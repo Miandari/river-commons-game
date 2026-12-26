@@ -1,6 +1,6 @@
 // Small sounds made with WebAudio (no files). CONTRACT: the flow screens use only what is exported
-// here (sound.play('ready') on a ready check, sound.configure from the study config, <MuteToggle />
-// on the waiting screen). The game screens play the rest.
+// here (sound.play('ready', { lateMs }) on a ready check, sound.configure from the study config,
+// <MuteToggle /> on the waiting screen). The game screens play the rest.
 import { useSyncExternalStore } from 'react';
 import { playVoice } from './synth.js';
 
@@ -20,12 +20,21 @@ export type SoundName =
   /** The round or game ended. */
   | 'end';
 
+export interface PlayOptions {
+  /**
+   * If the browser's audio is not running yet (still starting, or stopped), play the sound once it
+   * runs, up to this many milliseconds late. Default 0: now or not at all, for sounds that only make
+   * sense at the moment (an orange eaten).
+   */
+  lateMs?: number;
+}
+
 export interface Sound {
   /** From config.audio.enabled; when false nothing plays and the mute toggle is hidden. */
   configure(options: { enabled: boolean }): void;
   /** Browsers allow audio only after a user gesture: call from a click or key handler. Safe to call often. */
   unlock(): void;
-  play(name: SoundName): void;
+  play(name: SoundName, options?: PlayOptions): void;
   readonly enabled: boolean;
   readonly muted: boolean;
   setMuted(muted: boolean): void;
@@ -36,6 +45,16 @@ export interface Sound {
 const MUTED_KEY = 'river.sound.muted';
 const VOLUME = 0.6;
 const GESTURES = ['pointerdown', 'keydown', 'touchstart'] as const;
+
+/**
+ * A context that a gesture asked to start and that is still suspended this long after is taken to
+ * be stuck, and the next gesture puts a new one in its place. Firefox keeps a context suspended, and
+ * its resume() unsettled, when it cannot start its audio output; once, on a busy machine, no sound
+ * played on a page after a reload.
+ */
+export const STUCK_MS = 3000;
+/** At most this many new contexts a page, so a browser that refuses all audio is not asked forever. */
+const MAX_REPLACEMENTS = 3;
 
 type AudioContextClass = typeof AudioContext;
 
@@ -53,11 +72,17 @@ function savedMuted(): boolean {
   }
 }
 
-class WebAudioSound implements Sound {
+/** Exported for tests; the app uses the one `sound` below. */
+export class WebAudioSound implements Sound {
   enabled = true;
   muted = savedMuted();
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  /** When a gesture first asked the current context to start, if it has not run since. */
+  private askedAt: number | null = null;
+  private replacements = 0;
+  /** The latest sound asked for while the audio was not running, and until when it may still play. */
+  private pending: { name: SoundName; until: number } | null = null;
   private readonly listeners = new Set<() => void>();
   private listening = false;
   private readonly onGesture = () => this.unlock();
@@ -73,31 +98,31 @@ class WebAudioSound implements Sound {
 
   unlock(): void {
     if (!this.enabled) return;
-    if (!this.ctx) {
-      const Context = audioContextClass();
-      if (!Context) return;
-      try {
-        this.ctx = new Context();
-      } catch {
-        return;
-      }
-      this.master = this.ctx.createGain();
-      this.master.gain.value = VOLUME;
-      this.master.connect(this.ctx.destination);
+    if (this.ctx && this.isStuck()) this.replace();
+    if (!this.ctx && !this.open()) return;
+    const ctx = this.ctx!;
+    if (ctx.state === 'running') {
+      this.askedAt = null;
+      this.stopListening();
+      return;
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
-    if (this.ctx.state !== 'suspended') this.stopListening();
+    this.askedAt ??= Date.now();
+    wake(ctx);
   }
 
-  play(name: SoundName): void {
+  play(name: SoundName, options: PlayOptions = {}): void {
     if (!this.enabled || this.muted) return;
     const ctx = this.ctx;
-    if (!ctx || !this.master || ctx.state !== 'running') return;
-    try {
-      playVoice(ctx, this.master, name);
-    } catch {
-      // A sound that cannot play is no reason to disturb the game.
+    if (!ctx) return;
+    if (ctx.state === 'running') {
+      this.playNow(ctx, name);
+      return;
     }
+    const lateMs = options.lateMs ?? 0;
+    if (lateMs <= 0 || ctx.state === 'closed') return;
+    this.pending = { name, until: Date.now() + lateMs };
+    // Browsers allow this without a gesture once the page has had one; if not, the next gesture does it.
+    wake(ctx);
   }
 
   setMuted(muted: boolean): void {
@@ -117,6 +142,61 @@ class WebAudioSound implements Sound {
     return () => this.listeners.delete(listener);
   }
 
+  private open(): boolean {
+    const Context = audioContextClass();
+    if (!Context) return false;
+    let ctx: AudioContext;
+    try {
+      ctx = new Context();
+    } catch {
+      return false;
+    }
+    const master = ctx.createGain();
+    master.gain.value = VOLUME;
+    master.connect(ctx.destination);
+    ctx.addEventListener('statechange', () => this.stateChanged(ctx));
+    this.ctx = ctx;
+    this.master = master;
+    return true;
+  }
+
+  private isStuck(): boolean {
+    return this.ctx?.state === 'suspended' && this.askedAt !== null && Date.now() - this.askedAt >= STUCK_MS && this.replacements < MAX_REPLACEMENTS;
+  }
+
+  /** Lets the stuck context go; the caller makes a new one. A sound waiting to play waits for that one. */
+  private replace(): void {
+    const old = this.ctx!;
+    this.ctx = null;
+    this.master = null;
+    this.askedAt = null;
+    this.replacements++;
+    void old.close().catch(() => undefined);
+  }
+
+  private stateChanged(ctx: AudioContext): void {
+    if (ctx !== this.ctx) return;
+    if (ctx.state === 'running') {
+      this.askedAt = null;
+      this.stopListening();
+      const pending = this.pending;
+      this.pending = null;
+      if (pending && Date.now() <= pending.until && this.enabled && !this.muted) this.playNow(ctx, pending.name);
+    } else if (ctx.state !== 'closed' && this.enabled) {
+      // The browser stopped it (another app took the audio, say): the next gesture starts it again.
+      this.listenForGesture();
+    }
+  }
+
+  private playNow(ctx: AudioContext, name: SoundName): void {
+    if (!this.master) return;
+    try {
+      playVoice(ctx, this.master, name);
+    } catch {
+      // A sound that cannot play is no reason to disturb the game.
+    }
+  }
+
   private notify(): void {
     for (const listener of this.listeners) listener();
   }
@@ -132,6 +212,11 @@ class WebAudioSound implements Sound {
     this.listening = false;
     for (const type of GESTURES) window.removeEventListener(type, this.onGesture, { capture: true });
   }
+}
+
+/** Asks a context that is not running to start (Safari also has 'interrupted'). */
+function wake(ctx: AudioContext): void {
+  if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => undefined);
 }
 
 export const sound: Sound = new WebAudioSound();

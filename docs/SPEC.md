@@ -210,7 +210,7 @@ Positions, 10 a second, in their own table: `game_id, round, tick, t, player_id,
 
 ## 6. Bots
 
-Policies ported from `river_sim.c`: `greedy` (g), `cleaner` (c, cleans whenever there is trash), `wait_for_failure` (r), `step_in_early` (a), `human_like` (h, uses `config/bots/human_rates.csv`), plus `random` and `idle`. They decide 5 times a second and act only through the same `Input`s a person sends, so they work unchanged in the engine, the server and the practice round. With starvation on, any policy can take `hungerBelow: N` (go and eat when health is under N). A bot policy sees only its seat's `observe()` output.
+Policies ported from `river_sim.c`: `greedy` (g), `cleaner` (c, cleans whenever there is trash), `wait_for_failure` (r), `step_in_early` (a), `human_like` (h, uses `config/bots/human_rates.csv`), plus `random` and `idle`. They decide 5 times a second and act only through the same `Input`s a person sends, so they work unchanged in the engine, the server and the practice round. With starvation on, any policy can take `hungerBelow: N` (go and eat when health is under N). A bot policy sees only its seat's `observe()` output. Added for the play site: `params.wait: edge` (any policy) parks a bot with nothing to chase against the field's edge, where it stands still; the default keeps `river_sim.c`'s waiting on the middle line (`docs/ENGINE.md`).
 
 ## 7. Headless simulation
 
@@ -273,7 +273,7 @@ Auto instructions and quiz: a pure function in `@river/shared` turns a validated
 - **Crash and deploy safety.** On SIGTERM stop taking new participants, let running games finish (up to a limit), flush, then exit. On start, games that were running when the process died are marked `interrupted`; their participants get `onInterrupted`.
 - **Admin API** (bearer `ADMIN_TOKEN`): live queues, games, sessions with outcomes, export download, pause and resume a study, watch a game live.
 - Inputs are checked (types, rate-limited to a sensible number per second). A client can only control its own seat.
-- Environment: `PORT`, `DATA_DIR`, `ADMIN_TOKEN`, `PUBLIC_URL`, `GCS_BUCKET` (optional), `GCS_PREFIX`, `BACKUP_MINUTES`, `API_RATE_PER_MINUTE` (API requests per address and minute, default 600, the same as a burst; lab computers can share one public address). Added during the build: `CONFIG_DIR`, `CLIENT_DIR`, `DRAIN_SECONDS`, `BACKUP_KEEP`, `TRUST_PROXY` and `NODE_ENV`; the full list is in `docs/SERVER.md`.
+- Environment: `PORT`, `DATA_DIR`, `ADMIN_TOKEN`, `PUBLIC_URL`, `GCS_BUCKET` (optional), `GCS_PREFIX`, `BACKUP_MINUTES`, `API_RATE_PER_MINUTE` (API requests per address and minute, default 600, the same as a burst; lab computers can share one public address). Added during the build: `CONFIG_DIR`, `CLIENT_DIR`, `DRAIN_SECONDS`, `BACKUP_KEEP`, `TRUST_PROXY` and `NODE_ENV`, and later `SITE` (the play site, section 16); the full list is in `docs/SERVER.md`.
 
 ## 10. Protocol (`@river/shared`)
 
@@ -318,6 +318,41 @@ Auto instructions and quiz: a pure function in `@river/shared` turns a validated
 ## 14. Deploy
 
 A Dockerfile, a compose file with Caddy for HTTPS, and `docs/DEPLOY.md` for one small Google Cloud VM in Toronto (`northamerica-northeast2`) with a bucket in Canada for archives and backups. Nothing is deployed during the build.
+
+## 16. The play site
+
+Added after v1, so that anyone can try the game from one posted link (`docs/PLAY.md` is the spec
+as built). It is this server started a second time with `SITE=play`, with its own hostname, config
+folder (`config/play/`, plus the shared maps), data volume and admin token, so nothing on it can
+stop, slow or change a research session. The research server never reads `config/play/` and its
+database never gets a play table.
+
+- **Two ways to play.** With computer players chosen from groups in the play file (People-like,
+  Only eaters, Helpers, Last-minute fixers, Mixed, Surprise me), or with friends in a private game
+  (a lobby) joined by an invite link or an 8-character code, with computer players in the empty
+  places if the creator wants. No consent form, no questions, no completion code, no platform id.
+- **One session per person per game**, in the built-in study `play` (platform `play`), so every
+  rule of sessions, games, reconnection, takeovers, recovery, replay and export holds unchanged.
+  People are anonymous visitors: a random token the browser keeps, made by the first action that
+  succeeds, never by a visit.
+- **Rules.** Two condition files (points only, and with health), each one round of 3 minutes, with
+  computer players always labelled. The instruction pages are built for the way of playing
+  (`InstructionOptions.computers`, new and never set by research). The play file's computer
+  players set `params.wait: edge` (section 6), so they stand still rather than shake when there is
+  nothing to chase; research bots are unchanged.
+- **Friends' games keep the lobby's letters.** With computer players in the empty places, each
+  person plays on their lobby place's seat, and the places of members left out get computer
+  players; without, the people take seats 1, 2, 3... and someone whose letter changed is told.
+- **Public safety.** Limits on running games and lobbies, per address (in memory only), on lobbies
+  made an hour and on code guesses (only refused tries count), on the event loop's delay and the
+  free disk; a game in which nobody presses a key for a minute stops, and only games someone plays
+  count toward the cap; a lobby counts only once someone joins its room; a CPU cap and its own
+  memory limit for the play container. Pause play in its admin pages stops new play games at once.
+  Each site marks its database and refuses the other's. Without the admin token, `/api/health`
+  says only that the server is up.
+- **Data.** Play games are recorded and replayable like research games, in the play database only,
+  kept in full for 30 days (and at most 3000 games), then as results only. Names typed in a lobby
+  are never written down. Play data is not research data.
 
 ## 15. Not in v1
 

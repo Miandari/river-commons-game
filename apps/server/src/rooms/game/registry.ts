@@ -2,6 +2,17 @@
 // that another tab took over.
 import type { InterruptReason } from '../../db/index.js';
 
+/** What a person on a seat is doing, for the play site's check for games nobody plays. */
+export interface SeatActivity {
+  sessionId: string;
+  /** A connection holds the seat now. */
+  connected: boolean;
+  /** Server clock (ms) of the last key press the game took from this seat; null before the first. */
+  lastPressAt: number | null;
+  /** Out of health: watching, with nothing to press for. */
+  out: boolean;
+}
+
 /** What the registry needs from a running game room. */
 export interface RunningGame {
   readonly roomId: string;
@@ -13,6 +24,8 @@ export interface RunningGame {
   takeOver(sessionId: string, previousTab: string): void;
   /** Stops the game now: the server cannot let it finish. */
   interrupt(reason: InterruptReason, why: string): void;
+  /** Each person's seat: connected, their last key press, out of health. */
+  activity(): SeatActivity[];
 }
 
 export class GameRegistry {

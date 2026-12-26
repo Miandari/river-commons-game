@@ -14,6 +14,8 @@ const part = (id: string) => encodeURIComponent(id);
 export const ADMIN_PATHS = {
   /** GET: studies with their counts, the live queues and games, and the state of storage. */
   overview: '/api/admin/overview',
+  /** GET: the play site's card (AdminPlaySite); not_found on the research server. */
+  play: '/api/admin/play',
   /** GET: sessions, newest first, filtered by AdminSessionsQuery. */
   sessions: '/api/admin/sessions',
   /** GET: one session with its steps and connections. */
@@ -47,12 +49,59 @@ export interface AdminOverview {
    * The rate limits and the admin lockout count by it.
    */
   viewer?: { address: string; trustProxy: string };
+  /** The play site's card (GET /api/admin/play); null on the research server (left out by older servers). */
+  play?: AdminPlaySite | null;
+}
+
+/** Play games counted over some days (play_daily for the totals, play_games for rules and groups). */
+export interface AdminPlayCounts {
+  games: number;
+  solo: number;
+  friends: number;
+  abandoned: number;
+  left: number;
+  /** By the rules' id in the play file. */
+  byRules: Record<string, number>;
+  /** By group: a solo game's preset, a friends' game's fill (`none` for empty places). */
+  byGroup: Record<string, number>;
+}
+
+/** Why the play site refuses new games now. */
+export type AdminPlayRefusal = 'paused' | 'restarting' | 'games' | 'allGames' | 'loopDelay' | 'disk';
+
+/** The play site's card on its admin overview (docs/PLAY.md section 6). Never a name, an address or an open lobby's code. */
+export interface AdminPlaySite {
+  accepting: boolean;
+  paused: boolean;
+  running: { withPeople: number; all: number; limitWithPeople: number; limitAll: number };
+  lobbies: { open: number; limit: number };
+  /** The guard that refuses new games now, or null. */
+  refusing: AdminPlayRefusal | null;
+  loopDelay: { p99Ms: number | null; limitMs: number };
+  disk: { freeMegabytes: number | null; minFreeMegabytes: number };
+  /** Games and lobbies refused as busy since midnight (UTC), by reason. Counted since the last start. */
+  busyToday: { site: number; address: number; lobbies: number };
+  games: { today: AdminPlayCounts; last7Days: AdminPlayCounts; last30Days: AdminPlayCounts };
+  /** Visitors who played a game today (UTC). */
+  visitorsToday: number;
+  data: {
+    keepDays: number;
+    keepGames: number;
+    /** Games that still have their full record (events, positions, bundle). */
+    fullRecord: number;
+    /** Games kept as rows only (pruned). */
+    rowsOnly: number;
+    databaseBytes: number;
+    bundleBytes: number;
+    /** When the oldest game with its full record started. */
+    oldestGameAt: number | null;
+  };
 }
 
 export interface AdminStudy {
   id: string;
   title: string;
-  /** The platform kind: prolific, sona, generic or lab. */
+  /** The platform kind: prolific, sona, generic or lab (play on the play site). */
   platform: string;
   /** A paused study takes no new participants. */
   paused: boolean;

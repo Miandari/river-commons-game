@@ -9,7 +9,7 @@
 //            database writes. apps/server/dist is not touched.
 //   dist     apps/server/dist as it is (no server-side measuring; CPU and RSS come from ps).
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync } from 'node:fs';
+import { cpSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,6 +36,50 @@ export function assembleConfig(dir: string): string {
     for (const file of readdirSync(from)) cpSync(join(from, file), join(dir, folder, file));
   }
   return dir;
+}
+
+/** What the load test changed in the play file, and what it needs to know of the play site. */
+export interface LoadPlayFile {
+  /** The shipped limits it raised, for the report. */
+  shipped: { games: number; allGames: number; loopDelayMs: number };
+  /** One game of the rules asked for, countdown included, in seconds. */
+  gameSeconds: number;
+}
+
+/**
+ * Makes config/play/ of the load run's config folder fit `clients` play games at once: the shipped
+ * play file with its limits raised (games, all games and the per-address ones, which every client
+ * on this machine shares; the loop-delay and disk guards off, so the report can say how often the
+ * loop-delay guard would have refused), and a `quick` rule of 15 seconds for checking the test
+ * itself (fixtures/play). config/ itself is never changed.
+ */
+export async function writeLoadPlayFile(configDir: string, clients: number, rules: string): Promise<LoadPlayFile> {
+  const { readPlay } = await import('@river/shared/node');
+  const shipped = readPlay(configDir);
+  if (!shipped.ok) throw new Error(`The play site's files have problems: ${shipped.problems.join('; ')}`);
+  cpSync(join(HERE, 'fixtures', 'play', 'conditions'), join(configDir, 'play', 'conditions'), { recursive: true });
+  const play = shipped.value.play;
+  const many = (n: number) => Math.max(n, clients * 2);
+  const file = {
+    ...play,
+    rules: [...play.rules, { id: 'quick', condition: 'load-play-quick', label: 'Quick', description: 'Eat oranges to score points. A short game for checking the load test.' }],
+    limits: {
+      ...play.limits,
+      games: Math.max(play.limits.games, clients),
+      allGames: Math.max(play.limits.allGames, clients),
+      loopDelayMs: 1_000_000,
+      minFreeMegabytes: 1,
+      perAddress: { ...play.limits.perAddress, games: many(play.limits.perAddress.games), startsPerHour: many(play.limits.perAddress.startsPerHour), newVisitorsPerHour: many(play.limits.perAddress.newVisitorsPerHour) },
+    },
+  };
+  // JSON is YAML, so the file needs no YAML writer.
+  writeFileSync(join(configDir, 'play', 'play.yaml'), `# Written by tests/e2e/load/server.ts for one load run.\n${JSON.stringify(file, null, 2)}\n`);
+  const checked = readPlay(configDir);
+  if (!checked.ok) throw new Error(`The load test's play file has problems: ${checked.problems.join('; ')}`);
+  const rule = checked.value.play.rules.find((r) => r.id === rules);
+  if (!rule) throw new Error(`The play site has no rules "${rules}"; it has ${checked.value.play.rules.map((r) => r.id).join(', ')}`);
+  const { countdownSeconds, durationSeconds } = checked.value.conditions.get(rule.condition)!.settings.rounds;
+  return { shipped: { games: play.limits.games, allGames: play.limits.allGames, loopDelayMs: play.limits.loopDelayMs }, gameSeconds: countdownSeconds + durationSeconds };
 }
 
 /**

@@ -108,6 +108,7 @@ export class SessionRepo {
   private readonly arrivalStmt;
   private readonly seatStmt;
   private readonly idsStmt;
+  private readonly tabStmt;
 
   constructor(db: Sqlite) {
     this.insertStmt = db.prepare(`
@@ -137,6 +138,7 @@ export class SessionRepo {
       UPDATE sessions SET step = 'game', step_at = @at, updated_at = @at, game_id = @gameId, game_room_id = @roomId, seat = @seat, player_id = @playerId
       WHERE id = @id`);
     this.idsStmt = db.prepare<[string, number, string]>('UPDATE sessions SET platform_ids_json = ?, updated_at = ? WHERE id = ?');
+    this.tabStmt = db.prepare<[string, number, string]>('UPDATE sessions SET tab = ?, updated_at = ? WHERE id = ?');
   }
 
   insert(s: NewSession): void {
@@ -210,6 +212,11 @@ export class SessionRepo {
 
   seat(id: string, seat: SeatRecord, at: number): void {
     this.seatStmt.run({ id, at, ...seat });
+  }
+
+  /** The session is now open in `tab` (the play site moves it with its visitor). */
+  setTab(id: string, tab: string, at: number): void {
+    this.tabStmt.run(tab, at, id);
   }
 
 }

@@ -45,6 +45,8 @@ export interface Snapshot {
   browser: BrowserName;
   /** The screen has an animated field, so pictures differ between browsers by nature. */
   animated: boolean;
+  /** The screen shows what happened in one game (a result), so its words differ between runs; only its layout is compared. */
+  varies?: boolean;
   layouts: Record<Scheme, Layout>;
 }
 
@@ -131,7 +133,7 @@ export async function layoutOf(page: Page): Promise<Layout> {
  * Pictures of the whole page in light and dark, and the layout in each. `caret: 'initial'` keeps
  * Playwright from adding a style to hide the caret, which this site's CSP would refuse (and report).
  */
-export async function snap(page: Page, browser: BrowserName, key: string, options: { animated?: boolean } = {}): Promise<Snapshot> {
+export async function snap(page: Page, browser: BrowserName, key: string, options: { animated?: boolean; varies?: boolean } = {}): Promise<Snapshot> {
   const shots = join(outDir(), 'shots', browser);
   const layouts = join(outDir(), 'layouts', browser);
   mkdirSync(shots, { recursive: true });
@@ -145,7 +147,7 @@ export async function snap(page: Page, browser: BrowserName, key: string, option
     await shoot(page, () => page.screenshot({ path: join(shots, `${key}-${scheme}.png`), caret: 'initial' }));
   }
   await page.emulateMedia({ colorScheme: 'light' });
-  const snapshot: Snapshot = { key, browser, animated: Boolean(options.animated), layouts: result as Record<Scheme, Layout> };
+  const snapshot: Snapshot = { key, browser, animated: Boolean(options.animated), ...(options.varies ? { varies: true } : {}), layouts: result as Record<Scheme, Layout> };
   writeFileSync(join(layouts, `${key}.json`), JSON.stringify(snapshot, null, 2));
   return snapshot;
 }

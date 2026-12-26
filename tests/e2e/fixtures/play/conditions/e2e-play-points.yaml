@@ -1,0 +1,10 @@
+# The play site's points rules for the end-to-end tests: as config/play/conditions/play-points.yaml,
+# but a 20-second game after a 3-second countdown, with oranges on the field from the start, so a
+# player who walks about eats some.
+id: e2e-play-points
+label: Play site end-to-end tests, points only, 20 seconds
+group: { size: 4, min: 2 }
+rounds: { durationSeconds: 20, countdownSeconds: 3 }
+oranges: { initial: 30 }
+starvation: { enabled: false }
+bots: { disclose: true, coordinate: true }

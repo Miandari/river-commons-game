@@ -146,7 +146,7 @@ describe('the ready check', () => {
     const { queue, send } = waitingScreen();
     await send('onStatus', status({ here: 4, state: 'checking' }));
     await send('onReadyCheck', { secondsLeft: 15, players: 4, confirmed: 1, youConfirmed: false });
-    expect(sound.play).toHaveBeenCalledWith('ready');
+    expect(sound.play).toHaveBeenCalledWith('ready', { lateMs: session.config.waiting.readySeconds * 1000 });
     expect(document.title).toBe(READY_TITLE);
     expect(screen.getByRole('heading', { name: 'Your group is ready' })).toBeTruthy();
     expect(screen.getByText('15 seconds left')).toBeTruthy();

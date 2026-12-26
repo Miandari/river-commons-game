@@ -9,7 +9,7 @@ import './game.css';
 
 const TITLE = 'Practice round';
 
-export function PracticeScreen({ config, onDone }: PracticeScreenProps) {
+export function PracticeScreen({ config, onDone, growthNote = false, playLabels = false }: PracticeScreenProps) {
   const practice = config.practice;
   if (!practice) return <NoPractice onDone={onDone} />;
   return (
@@ -23,6 +23,8 @@ export function PracticeScreen({ config, onDone }: PracticeScreenProps) {
       endLabel="End practice"
       footer="This is a practice round. Nothing you do here counts."
       onDone={onDone}
+      growthNote={growthNote}
+      playLabels={playLabels}
     />
   );
 }

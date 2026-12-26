@@ -36,6 +36,19 @@ export function addressKey(address: string | undefined): string {
   return `${expandIPv6(address).slice(0, 4).join(':')}::/64`;
 }
 
+/**
+ * A wider key for an IPv6 address: its /56, the block a provider often gives one customer (an
+ * IPv4 address stays itself). The play site counts wrong codes by this too, so stepping through
+ * the /64s of one customer does not escape the limit.
+ */
+export function addressKey56(address: string | undefined): string {
+  const key = addressKey(address);
+  if (!key.endsWith('::/64')) return key;
+  const groups = expandIPv6(address!);
+  const fourth = (parseInt(groups[3] ?? '0', 16) & 0xff00).toString(16);
+  return `${groups.slice(0, 3).join(':')}:${fourth}::/56`;
+}
+
 function expandIPv6(address: string): string[] {
   const [head = '', tail] = address.split('%')[0]!.split('::') as [string, string | undefined];
   const left = head ? head.split(':') : [];

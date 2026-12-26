@@ -13,5 +13,8 @@ export function studyLink(base: string, study: Study): string {
       return `${page}?${platform.idParam}=<participant id>`;
     case 'lab':
       return `${page} (the researcher types the ${platform.idLabel.toLowerCase()})`;
+    case 'play':
+      // The play site's built-in study has no link: people start from the play site's own pages.
+      return base;
   }
 }

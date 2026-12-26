@@ -8,7 +8,7 @@ import { gameDebug } from './debug.js';
 import { GameView } from './GameView.js';
 import { dropSocket, type RoomLike } from './room.js';
 
-export function GameScreen({ config, ticket, auth, onEnd, onNotice, onRefused, checkSession }: GameScreenProps) {
+export function GameScreen({ config, ticket, auth, onEnd, onNotice, onRefused, checkSession, continueLabel, names, leave, outLeave, growthNote, playLabels, startNote }: GameScreenProps) {
   const join = useCallback(
     async () => fromColyseus(await colyseus().joinById(ticket.roomId, { token: auth.token, tab: auth.tab })),
     [ticket.roomId, auth.token, auth.tab],
@@ -24,6 +24,13 @@ export function GameScreen({ config, ticket, auth, onEnd, onNotice, onRefused, c
       onNotice={onNotice}
       onRefused={onRefused}
       {...(checkSession ? { checkSession } : {})}
+      {...(continueLabel ? { continueLabel } : {})}
+      {...(names ? { names } : {})}
+      {...(leave ? { leave } : {})}
+      {...(outLeave ? { outLeave } : {})}
+      {...(growthNote ? { growthNote } : {})}
+      {...(playLabels ? { playLabels } : {})}
+      {...(startNote ? { startNote } : {})}
       {...gameDebug()}
     />
   );

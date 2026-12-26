@@ -21,8 +21,16 @@ afterAll(async () => {
 const prolific = (id = freshId()) => `?PROLIFIC_PID=${id}&STUDY_ID=${freshId()}&SESSION_ID=${freshId()}`;
 
 describe('GET /api/health', () => {
-  it('says the server is up, with the code version and the data disk', async () => {
-    const reply = await api.call<Health>('GET', '/api/health');
+  it('says only that the server is up and taking people, without the admin token', async () => {
+    for (const token of [undefined, 'not-the-admin-token']) {
+      const reply = await api.call<Health>('GET', '/api/health', token ? { token } : {});
+      expect(reply.status).toBe(200);
+      expect(reply.body).toEqual({ ok: true, accepting: true });
+    }
+  });
+
+  it('with the admin token, also gives the code version and the data disk', async () => {
+    const reply = await api.call<Health>('GET', '/api/health', { token: TEST_ADMIN_TOKEN });
     expect(reply.status).toBe(200);
     expect(reply.body).toMatchObject({ ok: true, codeVersion: codeVersion(), accepting: true });
     expect(reply.body.codeVersion).toMatch(/^\d+\.\d+\.\d+\+[0-9a-f]{16}$/);

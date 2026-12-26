@@ -6,6 +6,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync } from 'node:fs
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assemblePlayConfig } from '../../support/play-site.js';
 
 export const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures');
@@ -20,6 +21,12 @@ export const BROWSERS: readonly BrowserName[] = ['chromium', 'firefox', 'webkit'
 const PORT_BASE = Number(process.env.XB_PORT_BASE ?? 2651);
 export const SERVER_PORT: Record<BrowserName, number> = { chromium: PORT_BASE, firefox: PORT_BASE + 1, webkit: PORT_BASE + 2 };
 export const PROXY_PORT: Record<BrowserName, number> = { chromium: PORT_BASE + 3, firefox: PORT_BASE + 4, webkit: PORT_BASE + 5 };
+/**
+ * A play site per browser (play.spec.ts): ports 2694 to 2696, or the three after the proxies when
+ * XB_PORT_BASE moves the suite (so a run kept to ten ports stays in them). XB_PLAY_PORT_BASE moves them alone.
+ */
+const PLAY_PORT_BASE = Number(process.env.XB_PLAY_PORT_BASE ?? (process.env.XB_PORT_BASE ? PORT_BASE + 6 : 2694));
+export const PLAY_PORT: Record<BrowserName, number> = { chromium: PLAY_PORT_BASE, firefox: PLAY_PORT_BASE + 1, webkit: PLAY_PORT_BASE + 2 };
 
 export const ADMIN_TOKEN = 'xb-admin-token-0123456789';
 
@@ -41,6 +48,10 @@ export function dataDir(browser: BrowserName): string {
   return join(runDir(), `data-${browser}`);
 }
 
+export function playDataDir(browser: BrowserName): string {
+  return join(runDir(), `play-data-${browser}`);
+}
+
 /** Copies config/ and adds fixtures/conditions and fixtures/studies. Safe to call more than once. */
 export function assembleConfig(): string {
   const target = join(runDir(), 'config');
@@ -52,10 +63,16 @@ export function assembleConfig(): string {
   return target;
 }
 
-export function prepareDataDir(browser: BrowserName): string {
-  const dir = dataDir(browser);
+export function prepareDataDir(browser: BrowserName, play = false): string {
+  const dir = play ? playDataDir(browser) : dataDir(browser);
   mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+/** The play sites' config folder: config/ with the test play file (support/play-site.ts). Made once per run. */
+export function assemblePlaySiteConfig(): string {
+  process.env.XB_PLAY_CONFIG ??= assemblePlayConfig({}, runDir());
+  return process.env.XB_PLAY_CONFIG;
 }
 
 export function browserOf(projectName: string): BrowserName {
@@ -65,4 +82,8 @@ export function browserOf(projectName: string): BrowserName {
 
 export function baseUrl(browser: BrowserName): string {
   return `http://localhost:${SERVER_PORT[browser]}`;
+}
+
+export function playBaseUrl(browser: BrowserName): string {
+  return `http://localhost:${PLAY_PORT[browser]}`;
 }

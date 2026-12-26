@@ -472,7 +472,70 @@ columns hold text; booleans are 0 or 1. The exact SQL is in `apps/server/src/db/
 | `migrations` | change to the tables | `id`, `name`, `applied_at` |
 
 `docs/SERVER.md` describes the core tables further. The rooms part may add tables of its own
-(migrations 100 to 199).
+(migrations 100 to 199). The play site's tables (migrations 300 to 399) are only in the play
+site's own database: see "Play data" below.
+
+## Play data
+
+The public play site (`docs/PLAY.md`) records its games as the research server does, but in a
+database of its own: the play site's `DATA_DIR/river.sqlite`, in its own volume, written by its own
+process. Research exports, counts, the balanced assignment, the waiting room, backups and uploads
+never see a play row, and the research database gets no play table, study or condition. Play data
+is not research data: the notice on the play site says so, and analysing it needs an ethics
+board's approval first.
+
+Each person in a play game is an ordinary session of the built-in study `play` (platform `play`):
+`participant_id` is the session's own id, `platform_ids_json` is `{}`, and its device row is the
+studies' (window size, phone or not, pointer). Games are numbered `play-0001` and are replayable
+like research games. Nothing personal is kept: no names (a name typed in a lobby lives only in
+the server's memory, until the lobby closes), no addresses (the limits count them in memory only),
+no platform ids.
+
+| table (only in the play site's database) | one row per | columns |
+|---|---|---|
+| `play_visitors` | browser that played | `id` (`v-` and 16 hex digits), `token_hash` (SHA-256 of the token the browser keeps), `created_at`, `seen_at` (written at most every 10 minutes) |
+| `play_games` | play game | `game_id`, `mode` (`solo`, `friends`), `rules` (the play file's id), `preset` (solo), `fill` (friends; null for empty places), `lobby_id` (the lobby's random id, never its code), `people`, `computers`, `ended_early` (`abandoned`: nobody pressed a key for a minute; `left`: the solo player left, or every seated person left a friends' game; else null), `pruned_at` |
+| `play_seats` | seat of a play game | `game_id`, `seat`, `visitor_id` (a person; null once the visitor row is gone), `kind` (a computer player's kind in the play file) |
+| `play_daily` | UTC day | `day`, `games`, `solo`, `friends`, `people`, `computers`, `abandoned`, `left`: kept for good, so the counts outlive pruning |
+
+`play_games` and `play_seats` are written right after a game's launch, outside the transaction
+that saves the game; a crash between the two leaves a game without them, shown as "mode unknown".
+Such a game keeps its full record: pruning marks a game by `play_games.pruned_at`, which it has
+no row for.
+
+**How long.** Every hour, and at start, the play site removes the full record of each play game
+that ended more than `data.keepDays` days ago (30), and of the oldest beyond the newest
+`data.keepGames` (3000): its `events`, `positions` and `connections` rows, its sessions' `steps` and
+`session_tokens`, its bundle folder and its `archives` row, in batches of at most 2,000 rows, each
+in its own transaction, at most 10 a second. Then it sets `play_games.pruned_at`. The `games`,
+`players`, `sessions`, `play_games` and `play_seats` rows stay (about 3 to 4 kB a game), so game ids
+never repeat and the counts stay right. Visitors not seen for `keepDays` are deleted, and their
+seats' `visitor_id` set to null. `npm run replay` passes a pruned game with the note that its full
+record was pruned, and the archive never writes its bundle again.
+
+**Results.** A play game's result (`PlayResult`, which the play pages show) is made from these
+rows, and also says about how long the oranges could not grow (`growthStoppedSeconds`): the
+orange spawns its `events` show skipped by the growth rule (`spawn_skipped`, value
+`growth_rule`), times the middle of the spawn interval, at most the seconds played. It is null
+once the game's full record is pruned. Nothing is added to the games' rows or the export for it.
+
+**Export.** The play site's admin Download for study `play`, or
+`npm run export -- --data <play DATA_DIR> --study play --out <folder>` in the play container,
+writes the usual files for study `play` plus:
+
+| file | columns |
+|---|---|
+| `play_games.csv` | `game_id`, `mode`, `rules`, `preset`, `fill`, `lobby_id`, `people`, `computers`, `ended_early`, `pruned_at` (ISO time) |
+| `play_seats.csv` | `game_id`, `seat`, `visitor_id`, `kind` |
+
+They are written only when the database has the play tables, so a research export is unchanged.
+A visitor id is random: it only ties together the games of one browser. A pruned game is in
+`games.csv` and `players.csv` with its results, and has no rows in the events and positions
+files. The CLI writes no `private/` for study `play` (it has no platform ids and pays nobody), and
+the Download leaves it out as for every study. The export runs in the play process, so on a big
+database it can slow play games while it runs, never research; for a big one, run the CLI on a
+copy of the database. `npm run replay -w @river/server -- --data <play DATA_DIR>` checks play
+games.
 
 ## Archive bundles, uploads and backups
 
@@ -517,8 +580,9 @@ one read transaction, so games never wait for it), gzipped to
 changed since the last one; one more is taken at shutdown if anything changed. A backup first
 writes a full copy of the database, then its gzip, so it is skipped (one warning for each run of
 skipped backups) while the data disk has less free space than about 2.5 times the database; the
-free space, the database and the backups' sizes are in `/api/health` (with `low: true` under
-twice the database) and in the admin API's storage facts. The admin overview does not show the
+free space, the database and the backups' sizes are in `/api/health` with the admin token
+(`Authorization: Bearer <ADMIN_TOKEN>`; with `low: true` under twice the database) and in the
+admin API's storage facts. The admin overview does not show the
 free space; it says so when the last backup is late. The newest `BACKUP_KEEP` (48) are kept on
 disk (a backup removed before it reached the bucket is marked `missing`). To restore one, with
 the server stopped, in `DATA_DIR`:
@@ -538,6 +602,17 @@ under the old prefix; keep both. `docs/DEPLOY.md`, step 14, has the same steps f
 Docker.
 
 ## The admin API
+
+On the play site, the overview has one more card, "Play site" (`AdminOverview.play`, null on the
+research server), also at `GET /api/admin/play` (`AdminPlaySite`): running games against
+`limits.games` and `limits.allGames`, lobbies open, the guard that refuses new games now (if any)
+with the loop delay and free disk, games refused as busy today by reason, games today and in the
+last 7 and 30 days by mode, rules and group, abandoned and left games, visitors with a game today,
+and the data kept (the days and games kept, games with their full record and as rows only, the
+database and bundle sizes, the oldest game with its full record). No admin page shows a name, an
+address or an open lobby's code. **Pause** and **Resume** on the `play` study's card pause and
+resume play: new games, lobbies and joins get `play_closed`, running games finish.
+
 
 Under `/api/admin`, with `Authorization: Bearer <ADMIN_TOKEN>`. The admin router checks the
 token itself (in constant time) and shuts out an address that sends 10 wrong tokens in 15 minutes,

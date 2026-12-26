@@ -3,7 +3,7 @@
 // are exported; a game still running is left out until it ends.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Sqlite } from '../db/index.js';
+import { hasTable, type Sqlite } from '../db/index.js';
 import { codeVersion } from '../version.js';
 import { CsvWriter, writeCsv, type Cell } from './csv.js';
 import { GAME_COLUMNS, gameCells, PLAYER_COLUMNS, PLAYER_ROUND_COLUMNS, playerCells, playerRoundCells, ROUND_COLUMNS, roundCells, type TalliedGame } from './games.js';
@@ -96,6 +96,13 @@ export async function exportStudy(sqlite: Sqlite, studyId: string, dir: string, 
   await csv('practice.csv', PRACTICE_COLUMNS, practiceCells(allSteps));
   await csv('instruction_pages.csv', INSTRUCTION_PAGE_COLUMNS, instructionPageCells(allSteps));
   await csv('connections.csv', CONNECTION_COLUMNS, source.connections(studyId).map(connectionCells));
+  // The play site's own tables, only in its database, so a research export is unchanged.
+  if (hasTable(sqlite, 'play_games')) {
+    const ids = new Set(games.map((g) => g.id));
+    const { games: playGames, seats } = playRows(sqlite, studyId);
+    await csv('play_games.csv', PLAY_GAME_COLUMNS, playGames.filter((r) => ids.has(String(r[0]))));
+    await csv('play_seats.csv', PLAY_SEAT_COLUMNS, seats.filter((r) => ids.has(String(r[0]))));
+  }
 
   const conditions = new Set([...study.study.conditions.list, ...sessions.map((s) => s.conditionId), ...games.map((g) => g.conditionId)]);
   const used = new Map<string, number>();
@@ -131,6 +138,27 @@ export async function exportStudy(sqlite: Sqlite, studyId: string, dir: string, 
   };
   await writeFile(join(dir, 'export.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
+}
+
+/** play_games.csv: what each play game was (docs/DATA.md, "Play data"). */
+export const PLAY_GAME_COLUMNS = ['game_id', 'mode', 'rules', 'preset', 'fill', 'lobby_id', 'people', 'computers', 'ended_early', 'pruned_at'] as const;
+/** play_seats.csv: who sat where (a visitor id is random; it only ties the games of one browser together). */
+export const PLAY_SEAT_COLUMNS = ['game_id', 'seat', 'visitor_id', 'kind'] as const;
+
+function playRows(sqlite: Sqlite, studyId: string): { games: Cell[][]; seats: Cell[][] } {
+  const games = sqlite
+    .prepare<[string], Record<string, Cell>>(
+      `SELECT p.* FROM play_games p JOIN games g ON g.id = p.game_id WHERE g.study_id = ? ORDER BY g.created_at, p.game_id`,
+    )
+    .all(studyId)
+    .map((row) => PLAY_GAME_COLUMNS.map((c) => (c === 'pruned_at' && row[c] !== null ? new Date(Number(row[c])).toISOString() : row[c] ?? null)));
+  const seats = sqlite
+    .prepare<[string], Record<string, Cell>>(
+      `SELECT s.* FROM play_seats s JOIN games g ON g.id = s.game_id WHERE g.study_id = ? ORDER BY g.created_at, s.game_id, s.seat`,
+    )
+    .all(studyId)
+    .map((row) => PLAY_SEAT_COLUMNS.map((c) => row[c] ?? null));
+  return { games, seats };
 }
 
 /**

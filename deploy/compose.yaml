@@ -1,12 +1,14 @@
-# The game on one machine: the game server, and Caddy in front of it for HTTPS (docs/DEPLOY.md).
-# Run from this folder; the settings come from deploy/.env (copy .env.example).
+# The game on one machine (docs/DEPLOY.md): the research server (app), the public play site (play)
+# or both, and Caddy in front of them for HTTPS. Run from this folder; the settings come from
+# deploy/.env (copy .env.example). Its COMPOSE_PROFILES names the sites this machine runs:
+# research, play, or research,play. Compose starts only those, and Caddy always.
 #
 #   docker compose up -d --build    start, or update to the code in this checkout
-#   docker compose ps               app should say "healthy", caddy "running"
-#   docker compose logs -f app      the server's log
+#   docker compose ps               app and play should say "healthy", caddy "running"
+#   docker compose logs -f app      the research server's log (play: the play site's)
 #
-# Stopping or recreating the app container sends SIGTERM: the server turns new participants away
-# and lets running games finish for up to DRAIN_SECONDS before it exits.
+# Stopping or recreating a server's container sends it SIGTERM: it turns new people away and lets
+# running games finish for up to DRAIN_SECONDS before it exits.
 name: river
 
 x-logging: &logging
@@ -16,14 +18,24 @@ x-logging: &logging
     max-size: 10m
     max-file: "5"
 
+# What both servers share: one image, built from this checkout, and how it runs. Neither publishes
+# a port: their port 2567 is reachable only from Caddy, on this project's own network.
+x-server: &server
+  build:
+    context: ..
+  image: river-game
+  restart: unless-stopped
+  # A small init process runs node, passes SIGTERM on to it and reaps any child processes.
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: *logging
+
 services:
+  # The research server: the studies, at https://DOMAIN.
   app:
-    build:
-      context: ..
-    image: river-game
-    restart: unless-stopped
-    # A small init process runs node, passes SIGTERM on to it and reaps any child processes.
-    init: true
+    <<: *server
+    profiles: [research]
     # How long `docker compose stop` (and an update) waits before it kills the server: the drain
     # (DRAIN_SECONDS), then flushing, the uploads that are due (up to 30 s) and closing the
     # database. Keep it at least DRAIN_SECONDS + 60 s.
@@ -33,9 +45,14 @@ services:
     # stops first and says why in the log. The load test's 50 games used about 150 MB.
     mem_limit: ${APP_MEMORY_MB:-1024}m
     environment:
+      # Only the research files: its checks never read config/play/, so a mistake there cannot
+      # stop a study (or its validate step).
+      SITE: research
       NODE_OPTIONS: --max-old-space-size=${APP_HEAP_MB:-768}
-      PUBLIC_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
-      ADMIN_TOKEN: ${ADMIN_TOKEN:?set ADMIN_TOKEN in deploy/.env}
+      # The server refuses to start without these ("PUBLIC_URL: must be a full web address",
+      # "ADMIN_TOKEN: is required"): Compose cannot require a setting for one profile only.
+      PUBLIC_URL: https://${DOMAIN:-}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
       GCS_BUCKET: ${GCS_BUCKET:-}
       GCS_PREFIX: ${GCS_PREFIX:-}
       BACKUP_MINUTES: ${BACKUP_MINUTES:-30}
@@ -45,25 +62,66 @@ services:
       # The database, the archive and the backups. Docker keeps the volume when containers are
       # removed or recreated; only `docker compose down -v` or `docker volume rm` deletes it.
       - data:/data
-      # The study files of this checkout, read-only: edit them here and restart to load them.
-      - ../config:/app/config:ro
-    # Port 2567 is reachable only from Caddy, on this project's own network.
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    logging: *logging
+      # The study files, read-only: RESEARCH_CONFIG, a private folder on this machine for real
+      # studies (their codes and credit links never go in the public repository), or else this
+      # checkout's config/. Edit them there and restart to load them.
+      - ${RESEARCH_CONFIG:-../config}:/app/config:ro
+
+  # The public play site (docs/PLAY.md), at https://PLAY_DOMAIN. Kept small, so that it cannot
+  # slow a research game on the same machine.
+  play:
+    <<: *server
+    profiles: [play]
+    # The drain (DRAIN_SECONDS, 200: a play game lasts 185 s), then the flush and closing the
+    # database. Raise both if the play rules' games get longer.
+    stop_grace_period: 260s
+    # At most half a CPU, and a quarter of the research server's weight (Docker's default is
+    # 1024), so when both are busy the research games get the CPU first. Inside, the play file's
+    # limits (config/play/play.yaml) start no new game while its event loop is late.
+    cpus: ${PLAY_CPUS:-0.5}
+    cpu_shares: 256
+    # Past this Docker restarts the play site alone; Node's heap is kept to 75% of it.
+    mem_limit: ${PLAY_MEMORY_MB:-768}m
+    environment:
+      SITE: play
+      NODE_OPTIONS: --max-old-space-size=${PLAY_HEAP_MB:-576}
+      PUBLIC_URL: https://${PLAY_DOMAIN:-}
+      ADMIN_TOKEN: ${PLAY_ADMIN_TOKEN:-}
+      # The play site makes no backups and uploads nothing (it refuses a GCS_BUCKET); the
+      # machine's disk snapshots cover its data.
+      BACKUP_MINUTES: 0
+      DRAIN_SECONDS: 200
+    volumes:
+      # The play site's own data, never the research volume (data). Each server also marks its
+      # database as its own and refuses to open the other's.
+      - play_data:/data
+      # The play files (config/play/, and the shared maps/ and bots/), read-only: PLAY_CONFIG, or
+      # this checkout's config/.
+      - ${PLAY_CONFIG:-../config}:/app/config:ro
 
   caddy:
     image: caddy:2
     restart: unless-stopped
     depends_on:
+      # Caddy starts once the research server is healthy, as it always has. It waits for the play
+      # site only to be started, so a play site that does not come up never holds Caddy, and with
+      # it the research site, back. A site left out of COMPOSE_PROFILES is not waited for.
       app:
         condition: service_healthy
+        required: false
+      play:
+        condition: service_started
+        required: false
     ports:
       - "80:80"
       - "443:443"
     environment:
-      DOMAIN: ${DOMAIN:?set DOMAIN in deploy/.env}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
+      # A Caddyfile cannot leave a site out, so a site with no hostname gets an address nobody can
+      # reach: plain HTTP (no certificate is asked for) on a port that is not published.
+      DOMAIN: ${DOMAIN:-http://localhost:8081}
+      PLAY_DOMAIN: ${PLAY_DOMAIN:-http://localhost:8082}
+      PLAY_OLD_DOMAIN: ${PLAY_OLD_DOMAIN:-http://localhost:8083}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Certificates and keys. Keep this volume: getting new certificates too often hits the
@@ -74,5 +132,6 @@ services:
 
 volumes:
   data:
+  play_data:
   caddy_data:
   caddy_config:

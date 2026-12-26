@@ -1,5 +1,6 @@
 // Versioned migrations. Each part of the server owns a range of ids, so parts can add tables
-// without editing each other's files: core 1 to 99, rooms 100 to 199, data 200 to 299.
+// without editing each other's files: core 1 to 99, rooms 100 to 199, data 200 to 299, and the
+// play site's own tables 300 to 399, which only a play site applies (docs/PLAY.md section 6).
 // Every migration runs once, in its own transaction, in id order; applied ids are kept in the
 // `migrations` table.
 import type { Sqlite } from './sqlite.js';
@@ -12,15 +13,17 @@ export interface Migration {
   up: string | ((db: Sqlite) => void);
 }
 
-export type MigrationOwner = 'core' | 'rooms' | 'data';
+export type MigrationOwner = 'core' | 'rooms' | 'data' | 'play';
 
 export const MIGRATION_RANGES: Record<MigrationOwner, readonly [number, number]> = {
   core: [1, 99],
   rooms: [100, 199],
   data: [200, 299],
+  play: [300, 399],
 };
 
-export type MigrationLists = Record<MigrationOwner, readonly Migration[]>;
+/** Every part's migrations. `play` is left out on the research server, so its database never gets a play table. */
+export type MigrationLists = Record<Exclude<MigrationOwner, 'play'>, readonly Migration[]> & { play?: readonly Migration[] };
 
 /** Checks the lists and puts them in one list in id order. Throws on overlaps or ids out of range. */
 export function orderMigrations(lists: MigrationLists): Migration[] {
@@ -28,7 +31,7 @@ export function orderMigrations(lists: MigrationLists): Migration[] {
   const problems: string[] = [];
   for (const owner of Object.keys(MIGRATION_RANGES) as MigrationOwner[]) {
     const [min, max] = MIGRATION_RANGES[owner];
-    for (const m of lists[owner]) {
+    for (const m of lists[owner] ?? []) {
       if (!Number.isInteger(m.id) || m.id < min || m.id > max) problems.push(`${owner} migration ${m.id} (${m.name}): ids for ${owner} must be whole numbers from ${min} to ${max}`);
       all.push(m);
     }

@@ -1,7 +1,7 @@
 // The frame of every flow screen: the row of dots (with the sound toggle beside it on the waiting
 // screen), the connection banner, then the screen in one calm column. The study's own title is not
 // shown: it is written for researchers and may name what is being studied.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import type { StepName } from '@river/shared';
 import { ConnectionBanner, NoticeLine } from './status.js';
 import { StepDots } from './StepDots.js';
@@ -40,11 +40,23 @@ export function Page({ steps, step, aside, banner, children }: PageProps) {
 /** What participants see as the tab's title (index.html says it too). Never the study's own title. */
 export const SITE_TITLE = 'The orchard game';
 
+/**
+ * The site's name in tab titles: the studies' SITE_TITLE, or on the play site the play file's
+ * name ("Clean Up"), which the play pages provide here so the shared screens (the game, the
+ * instruction pages, practice) name it too.
+ */
+export const SiteTitleContext = createContext(SITE_TITLE);
+
+export function useSiteTitle(): string {
+  return useContext(SiteTitleContext);
+}
+
 /** The tab's title names the screen: "Questions about the rules: The orchard game". */
 export function useScreenTitle(screen: string): void {
+  const site = useSiteTitle();
   useEffect(() => {
-    document.title = `${screen}: ${SITE_TITLE}`;
-  }, [screen]);
+    document.title = site ? `${screen}: ${site}` : screen;
+  }, [screen, site]);
 }
 
 export interface TitleProps {

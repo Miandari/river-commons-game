@@ -57,12 +57,13 @@ export function WaitingScreen({ session, join, connect, onSeated, onRefresh, onT
     };
   }, [connect, join]);
 
-  // A new ready check: the chime, and a notification when the tab is out of sight.
+  // A new ready check: the chime, and a notification when the tab is out of sight. If the browser's
+  // audio is not running at that moment, the chime plays once it does, while the check lasts.
   const checking = state.phase === 'checking';
   const checkAt = state.checkAt;
   useEffect(() => {
     if (!checking) return;
-    sound.play('ready');
+    sound.play('ready', { lateMs: session.config.waiting.readySeconds * 1000 });
     if (latest.current.notifications === 'granted' && document.visibilityState === 'hidden') notify(session.config.waiting.readySeconds);
   }, [checking, checkAt, session.config.waiting.readySeconds]);
 

@@ -25,6 +25,7 @@ import type { InterruptReason, NewPlayer } from '../../db/index.js';
 import type { GameWriter } from '../../db/writer.js';
 import type { ServerDeps } from '../../deps.js';
 import type { LiveGame, LiveSeat } from '../../live.js';
+import type { SeatActivity } from './registry.js';
 import { DROPPED_AFTER_AWAY_SECONDS } from '../../sessions/service.js';
 import { TokenBucket } from '../limits.js';
 import { lettersBySeat, seatSpecs, type GamePlan } from '../plan.js';
@@ -49,6 +50,8 @@ export interface PersonSeat {
   hidden: boolean;
   /** The highest press seq taken from this seat; older ones are dropped. */
   lastSeq: number;
+  /** Server clock (ms) of the last press taken from this seat; null before the first. */
+  lastPressAt: number | null;
   /** The step the session moved to when the game ended for this person; null while playing. */
   next: StepName | null;
   readonly limits: { presses: TokenBucket; pings: TokenBucket; visibility: TokenBucket };
@@ -147,6 +150,7 @@ export class Match {
         awaySince: at,
         hidden: false,
         lastSeq: 0,
+        lastPressAt: null,
         next: null,
         limits: {
           presses: new TokenBucket(MAX_PRESSES_PER_SECOND, now),
@@ -273,8 +277,19 @@ export class Match {
       return false;
     }
     seat.lastSeq = input.seq;
+    seat.lastPressAt = this.deps.now();
     this.pending.push(input);
     return true;
+  }
+
+  /** Each person's seat as the play site's check for games nobody plays sees it. */
+  activity(): SeatActivity[] {
+    return this.people.map((p) => ({
+      sessionId: p.sessionId,
+      connected: p.connection !== null,
+      lastPressAt: p.lastPressAt,
+      out: this.state.players.find((q) => q.seat === p.seat)?.alive === false,
+    }));
   }
 
   /**

@@ -40,16 +40,22 @@ export interface CreateSessionRequest {
   tab: string;
 }
 
+/** What a browser says about its device (DeviceInfo). */
+export const DeviceInfoSchema = z.strictObject({
+  width: z.number().min(0).max(100_000),
+  height: z.number().min(0).max(100_000),
+  mobile: z.boolean(),
+  pointer: z.enum(['fine', 'coarse', 'none']),
+}) satisfies z.ZodType<DeviceInfo>;
+
+/** A browser tab's random id (TAB_HEADER, and the `tab` of a join). */
+export const TabSchema = z.string().min(1).max(100);
+
 export const CreateSessionRequestSchema = z.strictObject({
   study: z.string().min(1).max(100),
   query: z.string().max(4000),
-  device: z.strictObject({
-    width: z.number().min(0).max(100_000),
-    height: z.number().min(0).max(100_000),
-    mobile: z.boolean(),
-    pointer: z.enum(['fine', 'coarse', 'none']),
-  }),
-  tab: z.string().min(1).max(100),
+  device: DeviceInfoSchema,
+  tab: TabSchema,
 }) satisfies z.ZodType<CreateSessionRequest>;
 
 export interface CreateSessionResponse {
@@ -195,6 +201,15 @@ export const API_ERRORS = [
   'not_found',
   'not_admin',
   'server',
+  // The play site's (docs/PLAY.md section 5).
+  'play_closed',
+  'play_busy',
+  'no_lobby',
+  'lobby_full',
+  'bad_code',
+  'in_game',
+  'removed',
+  'play_device',
 ] as const;
 export type ApiErrorCode = (typeof API_ERRORS)[number];
 
@@ -210,11 +225,16 @@ export interface ApiError {
   platform?: PublicPlatform;
   /** wrong_step: the step the session is on. */
   step?: StepName;
-  /** study_paused: whether the researcher paused the study or the server is restarting (back in a few minutes). */
+  /** study_paused and play_closed: whether the researcher paused the study (or play) or the server is restarting (back in a few minutes). */
   why?: PausedWhy;
+  /** play_busy: what is full: the whole play site, the games from this address, or the friends' games open. */
+  busy?: PlayBusyWhy;
 }
 
 export type PausedWhy = 'paused' | 'restarting';
+
+/** Why the play site cannot start another game or lobby now (play_busy). */
+export type PlayBusyWhy = 'site' | 'address' | 'lobbies';
 
 export const ERROR_STATUS: Record<ApiErrorCode, number> = {
   bad_link: 400,
@@ -228,6 +248,14 @@ export const ERROR_STATUS: Record<ApiErrorCode, number> = {
   not_found: 404,
   not_admin: 401,
   server: 500,
+  play_closed: 503,
+  play_busy: 503,
+  no_lobby: 404,
+  lobby_full: 409,
+  bad_code: 422,
+  in_game: 409,
+  removed: 403,
+  play_device: 409,
 };
 
 /** The default words for each error. */
@@ -243,6 +271,14 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   not_found: 'There is nothing at this address.',
   not_admin: 'The admin token is missing or not right.',
   server: 'Something went wrong on our side. Please try again in a moment.',
+  play_closed: 'Play is closed for now. Please come back later.',
+  play_busy: 'Lots of games are running. A new game can start as soon as one ends. This usually takes a few minutes.',
+  no_lobby: 'There is no open group with this code. Check the code, or ask for a new one.',
+  lobby_full: 'This group is full. Ask the person who made it to make a new one, or make your own.',
+  bad_code: 'A code has 8 characters: the numbers 2 to 9 and the letters F, K, M, R, T, W and Y.',
+  in_game: 'You are still in a game. You can join this group when it ends.',
+  removed: 'The person who made this group took you out of it.',
+  play_device: 'This game needs a keyboard. Please open this page on a computer. You move with the arrow keys.',
 };
 
 export function apiError(error: ApiErrorCode, extra: Omit<ApiError, 'error' | 'message'> & { message?: string } = {}): ApiError {

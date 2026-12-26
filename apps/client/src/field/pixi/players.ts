@@ -1,12 +1,13 @@
 // The characters: a round body in the player's colour, eyes that look where it is going, a letter
 // under it, and for the own one a ring and the word You. One that is out fades away; one that is
 // away is drawn faint; one that cannot move has a pale halo. Labels go where they cover nobody
-// and stay on the ground (labels.ts).
+// and stay on the ground (labels.ts). The play site's labels (`playLabels`) give the own character
+// one tag, "You, A", above everything, and move a label along or out when every side is taken.
 import type { Direction } from '@river/engine';
 import { Container, Sprite } from 'pixi.js';
 import type { DrawnPlayer } from '../frame.js';
 import { RING_REACH, screenX, screenY, type Transform, type WorldRect } from '../geometry.js';
-import { labelBox, OWN_TAG_SIDES, placeLabels, TAG_SIDES, YOU_SIDES, type Bounds, type LabelBody, type LabelBox } from '../labels.js';
+import { labelBox, ONE_TAG_SIDES, OWN_TAG_SIDES, placeLabels, TAG_SIDES, YOU_SIDES, type Bounds, type LabelBody, type LabelBox } from '../labels.js';
 import type { FieldSprites } from './sprites.js';
 
 interface PlayerView {
@@ -33,6 +34,8 @@ interface PlayerView {
   tagLetter: string;
   tagAway: boolean;
   tagBot: boolean;
+  /** The letter in the own character's one tag ("You, A"), with playLabels. */
+  youLetter: string;
   lookX: number;
   lookY: number;
   nextBlink: number;
@@ -84,6 +87,8 @@ export class PlayerLayer {
     private readonly showLabels: boolean,
     /** Labels stay on this world rectangle (the ground). */
     private readonly ground: WorldRect,
+    /** The play site's labels: one tag for the own character, and labels moved along or out when every side is taken. */
+    private readonly playLabels = false,
   ) {}
 
   retexture(sprites: FieldSprites): void {
@@ -91,6 +96,7 @@ export class PlayerLayer {
     for (const v of this.list) {
       this.setTextures(v);
       v.tagLetter = '';
+      v.youLetter = '';
     }
   }
 
@@ -154,6 +160,7 @@ export class PlayerLayer {
       tagLetter: '',
       tagAway: false,
       tagBot: false,
+      youLetter: '',
       lookX: 0,
       lookY: 0.4,
       nextBlink: now + 1500 + ((seat * 1777) % 2500),
@@ -195,9 +202,11 @@ export class PlayerLayer {
     const step = elapsed / (target > v.alpha ? FADE_IN_MS : FADE_OUT_MS);
     v.alpha = target > v.alpha ? Math.min(target, v.alpha + step) : Math.max(target, v.alpha - step);
     const visible = v.alpha > 0.002;
+    // With the play site's labels, the own character's letter is in its one tag ("You, A").
+    const oneTag = this.playLabels && own;
     v.root.visible = visible;
-    v.tag.visible = visible && this.showLabels;
-    v.you.visible = visible && own;
+    v.tag.visible = visible && this.showLabels && !oneTag;
+    v.you.visible = visible && own && this.showLabels;
     if (!visible) return false;
 
     const x = screenX(t, p.x);
@@ -244,6 +253,11 @@ export class PlayerLayer {
       v.tagBot = p.isBot;
       v.tag.texture = this.sprites.label(tagText(p)).texture;
     }
+    const youWords = oneTag ? p.letter : '';
+    if (this.showLabels && own && youWords !== v.youLetter) {
+      v.youLetter = youWords;
+      v.you.texture = this.sprites.label(oneTag ? `You, ${p.letter}` : 'You', true).texture;
+    }
     return true;
   }
 
@@ -257,6 +271,7 @@ export class PlayerLayer {
     bounds.xMax = screenX(t, this.ground.xMax);
     bounds.yMin = screenY(t, this.ground.yMax);
     bounds.yMax = screenY(t, this.ground.yMin);
+    const one = this.playLabels;
     let boxCount = 0;
     for (let i = 0; i < shown.length; i++) {
       const v = shown[i]!;
@@ -271,15 +286,16 @@ export class PlayerLayer {
       v.labelY = body.y = v.root.position.y;
       body.r = own ? r + ring : r;
       v.tagBox.sides = own ? OWN_TAG_SIDES : TAG_SIDES;
+      v.youBox.sides = one ? ONE_TAG_SIDES : YOU_SIDES;
       sizeBox(v.tagBox, v.tag, i, own ? 0.1 * t.scale : TAG_GAP * t.scale);
       sizeBox(v.youBox, v.you, i, 0.06 * t.scale);
-      // You first: it matters most. Then the letters.
+      // You first: it matters most. Then the letters (with one tag, the own one has none).
       if (own) boxes[boxCount++] = v.youBox;
     }
-    for (const v of shown) boxes[boxCount++] = v.tagBox;
-    placeLabels(bodies, shown.length, boxes, boxCount, bounds);
+    for (const v of shown) if (!(one && v.seat === you)) boxes[boxCount++] = v.tagBox;
+    placeLabels(bodies, shown.length, boxes, boxCount, bounds, one);
     for (const v of shown) {
-      putLabel(v.tag, v.tagBox, v.root.alpha);
+      if (!(one && v.seat === you)) putLabel(v.tag, v.tagBox, v.root.alpha);
       if (v.seat === you) putLabel(v.you, v.youBox, v.root.alpha);
     }
   }

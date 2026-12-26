@@ -52,7 +52,7 @@ export function StudyCard({ study, onChanged }: StudyCardProps) {
         </div>
         <div className="admin-study-part">
           <h4>Export:</h4>
-          <ExportDownload studyId={study.id} />
+          <ExportDownload studyId={study.id} hasPrivate={study.platform !== 'play'} />
         </div>
       </div>
     </li>
@@ -62,10 +62,13 @@ export function StudyCard({ study, onChanged }: StudyCardProps) {
 function studyAbout(study: AdminStudy): string {
   const conditions = study.conditions.length === 0 ? '' : ` ${study.conditions.length === 1 ? 'Condition' : 'Conditions'}: ${study.conditions.join(', ')}.`;
   const file = study.inConfig ? '' : ' Its file is no longer in the config folder; the data is kept.';
-  return `${study.title}. ${platformName(study.platform)}.${conditions}${file}`;
+  const platform = platformName(study.platform);
+  return `${study.title}.${platform ? ` ${platform}.` : ''}${conditions}${file}`;
 }
 
-function platformName(kind: string): string {
+/** How people come to the study; the play site's built-in study has no platform line. */
+function platformName(kind: string): string | null {
+  if (kind === 'play') return null;
   return ({ prolific: 'On Prolific', sona: 'On SONA', generic: 'Through a link with an id', lab: 'In the lab, ids typed in' } as Record<string, string>)[kind] ?? kind;
 }
 

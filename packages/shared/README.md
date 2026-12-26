@@ -129,3 +129,30 @@ dilemmas, fairness or what a good strategy is, and never suggest that cleaning i
 Short plain sentences, no em dashes, exclamation marks or emoji. Every number comes from the
 settings. The punishment key is described by what it does ("cannot move for 3 seconds"), never
 called a punishment. The tests enforce all of this.
+
+## The play site
+
+`src/play/` and `src/protocol/play.ts` are the play site's shared parts (`docs/PLAY.md`).
+
+```ts
+import { loadPlay, readPlay } from '@river/shared/node';              // config/play/play.yaml and play/conditions/
+import { parsePlayFile, checkPlay, playStudy, publicPlayConfig, playPages, normalizeCode, normalizeName } from '@river/shared';
+
+const loaded = loadPlay();                                     // { play, conditions, warnings }; throws a ConfigError
+const study = playStudy(loaded.play);                          // the built-in study `play` (platform play)
+const config = publicPlayConfig(loaded.play, loaded.conditions); // the browser's copy: no kinds, policies or seeds
+const pages = playPages(rules, config.instructions, 'friends', { size: 3, fill: true }).pages;
+normalizeCode('k7rw-3f9m');                                    // 'K7RW3F9M' (also takes a whole invite link)
+normalizeName('  Zoë  ');                                      // { ok: true, name: 'Zoë' }
+```
+
+- `parsePlayFile` fills every default (an empty file is the shipped play site); `checkPlay` checks
+  the file against its rules' conditions (`docs/CONFIG.md`, "The play site"). `validateAll(dir,
+  site?)` checks the research files, the play site's, or both when `site` is not given.
+- `playInstructionOptions(mode, { size, fill })` gives the instruction text's facts for a way of
+  playing; `InstructionOptions.computers` (new) says how many of the others are computer players.
+  Research never sets it.
+- `practiceRules(practice, settings)` is the practice round for any practice block (a study's or
+  the play file's); `practiceSettings(study, settings)` calls it.
+- The study file's platform block never takes `play`; `Study.platform` may be `play` only for the
+  built-in study. `loadStudy` refuses a study file called `play`.

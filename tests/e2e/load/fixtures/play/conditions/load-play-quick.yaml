@@ -1,0 +1,8 @@
+# For checking the play part of the load test itself (npm run load -- --study load-quick --play 4
+# --play-rules quick): the play site's points rules with a 15-second game.
+id: load-play-quick
+label: Play site points rules with a 15-second game, for checking the load test
+group: { size: 4, min: 2 }
+rounds: { durationSeconds: 15, countdownSeconds: 3 }
+starvation: { enabled: false }
+bots: { disclose: true, coordinate: true }

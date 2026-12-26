@@ -8,6 +8,7 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 import { BASE_VARIANT, Capture, pixel, type Shot, type Variant } from './capture.js';
 import { contrast, hex, medianColor, over, quantile, type RGB } from './color.js';
 import { probePage, textPositions, type Box, type Probe } from './page-probe.js';
+import { wordProblems } from './words.js';
 
 export type Check =
   | 'layout'
@@ -68,17 +69,6 @@ export class Findings {
 
 // ------------------------------------------------------------------ words
 
-const WORD_RULES: Array<{ rule: string; re: RegExp }> = [
-  { rule: 'em dash', re: /\u2014/ },
-  { rule: 'dash between words', re: /\s[\u2013-]\s|--/ },
-  { rule: 'exclamation mark', re: /!/ },
-  { rule: 'emoji', re: /\p{Extended_Pictographic}|\uFE0F/u },
-  {
-    rule: 'loaded word',
-    re: /\b(co-?operat\w*|fair|fairly|fairness|unfair\w*|punish\w*|commons|sanction\w*|penal\w*|selfish\w*|greed\w*|altruis\w*|defect\w*|free[- ]?rid\w*|tragedy|moral\w*|cheat\w*|betray\w*)\b/i,
-  },
-];
-
 /** Sentences longer than this many words are listed as advice. */
 const LONG_SENTENCE = 25;
 
@@ -87,9 +77,8 @@ export function checkWords(probe: Probe, screen: string, variant: string, findin
   for (const s of probe.strings) {
     if (seen.has(s.text)) continue;
     seen.add(s.text);
-    for (const { rule, re } of WORD_RULES) {
-      const m = re.exec(s.text);
-      if (m) findings.add({ screen, variant, check: 'words', level: 'fail', detail: `${rule} "${m[0]}" in "${s.text.slice(0, 140)}"`, where: s.where });
+    for (const { rule, match } of wordProblems(s.text, s.where)) {
+      findings.add({ screen, variant, check: 'words', level: 'fail', detail: `${rule} "${match}" in "${s.text.slice(0, 140)}"`, where: s.where });
     }
     for (const sentence of s.text.split(/(?<=[.?:])\s+/)) {
       const words = sentence.split(/\s+/).filter((w) => /[a-z]/i.test(w)).length;

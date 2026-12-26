@@ -35,6 +35,8 @@ export function linkQuery(study: Study, id: string = freshId()): string {
     case 'generic':
     case 'lab':
       return `?${platform.idParam}=${id}`;
+    case 'play':
+      return '';
   }
 }
 

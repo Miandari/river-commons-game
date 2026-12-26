@@ -19,7 +19,7 @@ import {
   scrollY,
   sleep,
 } from './support/flow.js';
-import { appViolations, newParticipant, pageRecord, unexpectedConsole, type Participant } from './support/participant.js';
+import { appViolations, audioSummary, newParticipant, pageRecord, unexpectedConsole, type Participant } from './support/participant.js';
 import { checkField, looksDrawn, nextH1, slug, snap as takeSnapshot, type FieldCheck } from './support/screens.js';
 import { browserOf, type BrowserName } from './support/servers.js';
 
@@ -41,6 +41,8 @@ test('a participant goes through the whole local-test study and plays a partner'
   partnerDone.catch(() => undefined);
   const page = me.page;
   const fields: Array<{ where: string } & FieldCheck> = [];
+  /** The participant's audio contexts when the group was ready (the done page has none of its own). */
+  let audioAtReady: string[] | null = null;
   /** Pictures in light and dark; nothing may cover a button or link, and no field may outgrow its box. */
   const snap = async (key: string, options: { animated?: boolean } = {}) => {
     const shot = await takeSnapshot(page, engine, key, options);
@@ -169,7 +171,8 @@ test('a participant goes through the whole local-test study and plays a partner'
       const chimesBefore = (await pageRecord(page)).oscillators;
       await expect(page.locator('h1')).toHaveText('Your group is ready', { timeout: 45_000 });
       await expect.soft(page, 'the tab title says the game is ready').toHaveTitle('Your game is ready to start');
-      await expect.poll(async () => (await pageRecord(page)).oscillators, { message: 'the ready chime plays' }).toBeGreaterThan(chimesBefore);
+      await expect.poll(async () => (await pageRecord(page)).oscillators, { message: `the ready chime plays (oscillators before the check: ${chimesBefore})` }).toBeGreaterThan(chimesBefore);
+      audioAtReady = audioSummary(await pageRecord(page));
       await snap('10-group-ready');
       await page.getByRole('button', { name: 'Start', exact: true }).click();
     });
@@ -260,7 +263,8 @@ test('a participant goes through the whole local-test study and plays a partner'
       expect(sessionRow(engine, me.sessionId!)?.outcome).toBe('completed');
     });
   } finally {
-    report(testInfo, engine, me, partner, fields);
+    const audio = audioAtReady ?? (await pageRecord(page).then(audioSummary, () => ['the page is gone']));
+    report(testInfo, engine, me, partner, fields, audio);
     for (const person of [me, partner]) {
       expect.soft(person.pageErrors, `${person.name}: page errors`).toEqual([]);
       expect.soft(unexpectedConsole(person).map((l) => `${l.type}: ${l.text}`), `${person.name}: console errors and warnings`).toEqual([]);
@@ -303,10 +307,11 @@ async function tabId(page: Page): Promise<string | null> {
   return page.evaluate(() => sessionStorage.getItem('river:tab'));
 }
 
-function report(testInfo: import('@playwright/test').TestInfo, engine: BrowserName, me: Participant, partner: Participant, fields: Array<{ where: string } & FieldCheck>): void {
+function report(testInfo: import('@playwright/test').TestInfo, engine: BrowserName, me: Participant, partner: Participant, fields: Array<{ where: string } & FieldCheck>, audio: string[]): void {
   const lines = [
     `browser: ${engine} ${testInfo.project.use.userAgent ?? ''}`,
     ...fields.map((f) => `field ${f.where}: ${f.renderer}, distinct ${f.colours.distinct}, green ${f.colours.green.toFixed(2)}, blue ${f.colours.blue.toFixed(2)}, black ${f.colours.black.toFixed(2)}, moved ${f.moved.toFixed(4)}`),
+    ...audio.map((line) => `participant audio since the last refresh: ${line}`),
     ...[me, partner].flatMap((p) => [
       ...unexpectedConsole(p).map((l) => `${p.name} console.${l.type} @${l.at}ms: ${l.text}`),
       `${p.name} console lines left out as benign or the test's own: ${p.console.length - unexpectedConsole(p).length}`,

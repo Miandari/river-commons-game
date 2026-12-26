@@ -254,7 +254,12 @@ export function probePage(): Probe {
       where: short(target),
       disabled: (el as HTMLButtonElement).disabled === true,
       // A scrolling region that takes focus so it can be scrolled with the keys is not a control to outline.
-      textLike: isLink || el.classList.contains('link-button') || (!el.matches('button, a[href], input, textarea, select') && !['slider', 'button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'textbox', 'combobox'].includes(el.getAttribute('role') ?? '')),
+      textLike:
+        isLink ||
+        el.classList.contains('link-button') ||
+        // A button drawn as underlined text, with no border or fill (the game bar's "Leave the game").
+        (el.tagName === 'BUTTON' && ts.textDecorationLine.includes('underline') && candidates.length === 0) ||
+        (!el.matches('button, a[href], input, textarea, select') && !['slider', 'button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'textbox', 'combobox'].includes(el.getAttribute('role') ?? '')),
       styleRatio: best ? best[1] : null,
       styleDetail: best ? `${best[0]} on ${outside ? hexOf(outside) : '?'}` : 'no border, fill or line from styles',
       native,

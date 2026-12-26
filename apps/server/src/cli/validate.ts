@@ -1,5 +1,7 @@
-// `npm run validate`: checks every study, condition and map file, as the server does at start.
-// Prints problems and warnings in plain words; exits with 1 when there are problems.
+// `npm run validate`: checks every study, condition and map file, as the server does at start,
+// and the play site's config/play/. With SITE=research only the research files, with SITE=play
+// only the play site's (and the maps it uses). Prints problems and warnings in plain words; exits
+// with 1 when there are problems.
 // The folder is CONFIG_DIR, or the repository's config/ (or the one given with --config). With
 // --data <DATA_DIR> it also checks the server's database: a study or condition file that
 // sessions there still use but that is gone (removed or renamed) is named, as the server would
@@ -19,13 +21,14 @@ function main(): number {
   const { values } = parseArgs({ options: { config: { type: 'string' }, data: { type: 'string' } } });
   // npm runs the script in apps/server; INIT_CWD is the folder npm was started from.
   const cwd = process.env.INIT_CWD ?? process.cwd();
-  const env = parseEnv({ CONFIG_DIR: process.env.CONFIG_DIR, DATA_DIR: values.data ?? process.env.DATA_DIR }, cwd);
+  const env = parseEnv({ CONFIG_DIR: process.env.CONFIG_DIR, DATA_DIR: values.data ?? process.env.DATA_DIR, SITE: process.env.SITE }, cwd);
   if (!env.ok) {
     for (const problem of env.problems) console.error(problem);
     return 1;
   }
   const configDir = values.config ? resolve(cwd, values.config) : env.env.configDir;
-  const report = validateAll(configDir);
+  // SITE unset: both sites' files (the repository's check).
+  const report = validateAll(configDir, process.env.SITE?.trim() ? env.env.site : undefined);
   if (values.data !== undefined) {
     const file = join(env.env.dataDir, DB_FILE_NAME);
     if (!existsSync(file)) {

@@ -1,6 +1,7 @@
-# Caddy in front of the game server (deploy/compose.yaml): HTTPS for DOMAIN with a certificate it
-# gets and renews by itself (Let's Encrypt; for localhost its own), plain HTTP sent on to HTTPS,
-# WebSockets passed through. DOMAIN and ACME_EMAIL come from deploy/.env.
+# Caddy in front of the game servers (deploy/compose.yaml): HTTPS for DOMAIN (the research server)
+# and PLAY_DOMAIN (the play site), with certificates it gets and renews by itself (Let's Encrypt;
+# for localhost its own), plain HTTP sent on to HTTPS, WebSockets passed through. The settings come
+# from deploy/.env; compose.yaml gives a site that is not used an address nobody can reach.
 {
 	email {$ACME_EMAIL}
 
@@ -9,25 +10,29 @@
 		protocols h1 h2
 	}
 
-	# There is no access log: study links carry participant ids, which are kept in the database
-	# only. Caddy still writes a line when the server could not answer a request; those lines are
-	# kept without the query string and the referrer.
+	# There is no access log: study links carry participant ids and invite links carry game codes,
+	# which are kept nowhere else. Caddy still writes a line when a server could not answer a
+	# request; those lines are kept without the query string, the code of an invite link
+	# (/j/<code>), the referrer and the play site's game token. Caddy leaves out the Authorization
+	# header (the admin and visitor tokens) by itself.
 	log {
 		output stderr
 		format filter {
 			wrap json
 			fields {
-				request>uri regexp "[?].*" "?(removed)"
+				request>uri regexp "(?i)(^/j/)[^?]*|([?]).*" "${1}${2}(removed)"
 				request>headers>Referer delete
+				request>headers>X-River-Game-Token delete
 			}
 		}
 	}
 }
 
-{$DOMAIN} {
-	# Limits on what a request may send, before it reaches the server. Joining a game sends well
-	# under 1 kB (the server refuses more than 8 kB there), and the API takes 256 kB at most.
-	# Exports are downloads, and WebSocket messages are not request bodies, so neither is limited.
+# What each site does with a request, before it reaches its server (args[0]).
+(site) {
+	# Limits on what a request may send. Joining a game sends well under 1 kB (the server refuses
+	# more than 8 kB there), and the API takes 256 kB at most. Exports are downloads, and WebSocket
+	# messages are not request bodies, so neither is limited.
 	request_body /matchmake/* {
 		max_size 16KB
 	}
@@ -47,9 +52,25 @@
 	}
 
 	# Every request, WebSocket upgrades included, goes to the server. Caddy sets X-Forwarded-For to
-	# the participant's address, which the server uses for its rate limits.
-	reverse_proxy app:2567 {
+	# the visitor's address, which the server uses for its rate limits.
+	reverse_proxy {args[0]} {
 		# While the server restarts (a few seconds), wait for it rather than answer 502 at once.
 		lb_try_duration 10s
 	}
+}
+
+# The research server.
+{$DOMAIN} {
+	import site app:2567
+}
+
+# The play site.
+{$PLAY_DOMAIN} {
+	import site play:2567
+}
+
+# The play site's earlier address, once it has moved to PLAY_DOMAIN (docs/DEPLOY.md): links
+# posted with it, invite links included, go on to the same page there.
+{$PLAY_OLD_DOMAIN} {
+	redir https://{$PLAY_DOMAIN}{uri} permanent
 }

@@ -1,5 +1,6 @@
 // The two downloads of a study's export: the data, and the data with the private files (platform
-// ids and the Prolific bonus list). Says how far a download has got, and can stop it.
+// ids and the Prolific bonus list). Says how far a download has got, and can stop it. The play
+// site's study has no platform, so nothing private: it has the data download only.
 import { useEffect, useRef, useState } from 'react';
 import { Button, TextButton } from '../../ui/Button.js';
 import { useAdmin } from '../context.js';
@@ -12,7 +13,7 @@ type Download =
   | { kind: 'stopped' }
   | { kind: 'failed'; message: string };
 
-export function ExportDownload({ studyId }: { studyId: string }) {
+export function ExportDownload({ studyId, hasPrivate = true }: { studyId: string; hasPrivate?: boolean }) {
   const { api, deps, signOut } = useAdmin();
   const [download, setDownload] = useState<Download>({ kind: 'idle' });
   const controller = useRef<AbortController | null>(null);
@@ -51,12 +52,14 @@ export function ExportDownload({ studyId }: { studyId: string }) {
         <Button small disabled={running} onClick={() => void start(false)}>
           Download data
         </Button>
-        <Button small disabled={running} onClick={() => void start(true)}>
-          Download with private files
-        </Button>
+        {hasPrivate && (
+          <Button small disabled={running} onClick={() => void start(true)}>
+            Download with private files
+          </Button>
+        )}
       </div>
       <p className="admin-export-status" role="status">
-        <ExportWords download={download} />
+        <ExportWords download={download} hasPrivate={hasPrivate} />
         {running && (
           <>
             {' '}
@@ -68,10 +71,10 @@ export function ExportDownload({ studyId }: { studyId: string }) {
   );
 }
 
-function ExportWords({ download }: { download: Download }) {
+function ExportWords({ download, hasPrivate }: { download: Download; hasPrivate: boolean }) {
   switch (download.kind) {
     case 'idle':
-      return <>The private files hold the platform ids and the bonus list.</>;
+      return hasPrivate ? <>The private files hold the platform ids and the bonus list.</> : null;
     case 'running': {
       const which = download.withPrivate ? 'The export with private files' : 'The export';
       return <>{download.received === 0 ? `${which} is being prepared.` : `${which} is downloading, ${bytes(download.received)} so far.`}</>;

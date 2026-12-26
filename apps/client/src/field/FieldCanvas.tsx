@@ -18,6 +18,8 @@ export interface FieldCanvasProps {
   margins?: ViewMargins;
   /** Letter tags under characters. Default true. */
   labels?: boolean;
+  /** The play site's labels (StageOptions.playLabels). Default false: the studies' labels. */
+  playLabels?: boolean;
   /** At most this many frames a second; leave out for the display's rate. */
   maxFps?: number;
   /** False pauses drawing. Default true. Drawing also pauses while the canvas is off screen. */
@@ -37,7 +39,7 @@ export interface FieldCanvasProps {
 const LABEL_FONT_CHECK = '600 14px "IBM Plex Sans"';
 
 export function FieldCanvas(props: FieldCanvasProps) {
-  const { map, settings, source, margins = FIELD_MARGINS, labels = true, maxFps, playing = true, still = false, onStage, align = 'center', children } = props;
+  const { map, settings, source, margins = FIELD_MARGINS, labels = true, playLabels = false, maxFps, playing = true, still = false, onStage, align = 'center', children } = props;
   const outer = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<FieldStage | null>(null);
@@ -91,6 +93,7 @@ export function FieldCanvas(props: FieldCanvasProps) {
       margins,
       reducedMotion,
       labels,
+      ...(playLabels ? { playLabels } : {}),
       ...(maxFps ? { maxFps } : {}),
     };
     setFailed(false);
@@ -110,7 +113,7 @@ export function FieldCanvas(props: FieldCanvasProps) {
       setStage(null);
     };
     // The stage is made once per map and sizes; motion, size and source changes go to it directly.
-  }, [ready, map, radius, orange, trash, margins, labels, maxFps]);
+  }, [ready, map, radius, orange, trash, margins, labels, playLabels, maxFps]);
 
   // The stage to whoever asked, and null once it is destroyed (this cleanup runs first).
   useEffect(() => {

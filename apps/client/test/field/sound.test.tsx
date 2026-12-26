@@ -16,6 +16,8 @@ function fakeAudio() {
       made.contexts++;
     }
     resume = () => Promise.resolve();
+    close = () => Promise.resolve();
+    addEventListener = vi.fn();
     createGain = () => ({ ...node(), gain: param() });
     createBiquadFilter = () => ({ ...node(), type: '', frequency: param() });
     createOscillator = () => {

@@ -29,12 +29,12 @@ export interface Target {
 const PAGE_TITLE = 'The orchard game';
 const ONE_YEAR = 31_536_000;
 
-const ok = (name: string, detail: string): Result => ({ level: 'ok', name, detail });
-const warn = (name: string, detail: string): Result => ({ level: 'warn', name, detail });
-const fail = (name: string, detail: string): Result => ({ level: 'fail', name, detail });
+export const ok = (name: string, detail: string): Result => ({ level: 'ok', name, detail });
+export const warn = (name: string, detail: string): Result => ({ level: 'warn', name, detail });
+export const fail = (name: string, detail: string): Result => ({ level: 'fail', name, detail });
 
 /** Runs one check; an exception is a failed check, in its words. */
-async function guarded(name: string, run: () => Promise<Result | Result[]>): Promise<Result[]> {
+export async function guarded(name: string, run: () => Promise<Result | Result[]>): Promise<Result[]> {
   try {
     const result = await run();
     return Array.isArray(result) ? result : [result];
@@ -72,35 +72,37 @@ export async function serverChecks(target: Target): Promise<Result[]> {
   return results;
 }
 
-function get(target: Target, path: string, headers: Record<string, string> = {}): Promise<Reply> {
+export function get(target: Target, path: string, headers: Record<string, string> = {}): Promise<Reply> {
   return request(new URL(path, target.base), { insecure: target.insecure, headers: { 'Accept-Encoding': 'gzip', ...headers } });
 }
 
 /** The body as text, unzipped if the server compressed it. */
-function text(reply: Reply): string {
+export function text(reply: Reply): string {
   return (header(reply, 'content-encoding') === 'gzip' ? gunzipSync(reply.body) : reply.body).toString('utf8');
 }
 
-function json<T>(reply: Reply): T {
+export function json<T>(reply: Reply): T {
   return JSON.parse(text(reply)) as T;
 }
 
 /** A short piece of an unexpected answer, for the report. */
-function snippet(reply: Reply): string {
+export function snippet(reply: Reply): string {
   const body = text(reply).replace(/\s+/g, ' ').trim();
   return body ? `: ${body.slice(0, 160)}` : '';
 }
 
 // ---------------------------------------------------------------- health and pages
 
-async function health(target: Target): Promise<Result> {
-  const reply = await get(target, '/api/health');
+/** /api/health; with the admin token it also tells the code version, which it keeps from everyone else. */
+export async function health(target: Target): Promise<Result> {
+  const reply = await get(target, '/api/health', target.adminToken ? { Authorization: bearer(target.adminToken) } : {});
   if (reply.status !== 200) return fail('health', `/api/health answered ${reply.status}${snippet(reply)}`);
   const body = json<{ ok?: boolean; codeVersion?: string; accepting?: boolean }>(reply);
   if (body.ok !== true) return fail('health', `/api/health did not say ok${snippet(reply)}`);
   if (header(reply, 'cache-control') !== 'no-store') return fail('health', 'API answers should not be cached (Cache-Control: no-store is missing)');
-  if (body.accepting === false) return warn('health', `the server (code ${body.codeVersion}) is shutting down and turns new participants away`);
-  return ok('health', `the server answers (code ${body.codeVersion})`);
+  const code = body.codeVersion ? ` (code ${body.codeVersion})` : '';
+  if (body.accepting === false) return warn('health', `the server${code} is shutting down and turns new participants away`);
+  return ok('health', `the server answers${code}`);
 }
 
 function studyPage(page: Reply, target: Target): Result {
@@ -116,7 +118,7 @@ function studyPage(page: Reply, target: Target): Result {
 }
 
 /** The page's main script, e.g. /assets/index-BNM2evce.js. */
-function entryScript(page: Reply): string | null {
+export function entryScript(page: Reply): string | null {
   return /<script[^>]*\ssrc="(\/assets\/[^"]+\.js)"/.exec(text(page))?.[1] ?? null;
 }
 
@@ -189,7 +191,7 @@ export function securityHeaders(page: Reply, target: Target): Result {
   return { level: sockets.length ? 'ok' : 'warn', name, detail: `${checked.length} security headers as expected${note}` };
 }
 
-async function asset(target: Target, script: string | null): Promise<Result> {
+export async function asset(target: Target, script: string | null): Promise<Result> {
   if (!script) return fail('assets', 'the page names no script to check');
   const reply = await get(target, script);
   if (reply.status !== 200) return fail('assets', `${script} answered ${reply.status}`);
@@ -202,7 +204,7 @@ async function asset(target: Target, script: string | null): Promise<Result> {
 
 // ---------------------------------------------------------------- HTTPS
 
-function certificate(page: Reply, target: Target): Result {
+export function certificate(page: Reply, target: Target): Result {
   const cert = page.certificate;
   if (!cert) return fail('certificate', 'no certificate came with the page');
   const issuer = cert.issuer?.O ?? cert.issuer?.CN ?? 'an unnamed issuer';
@@ -216,7 +218,7 @@ function certificate(page: Reply, target: Target): Result {
 }
 
 /** Port 80 must answer (the certificate authority checks the domain there) and send people on to HTTPS. */
-async function redirectsToHttps(target: Target): Promise<Result> {
+export async function redirectsToHttps(target: Target): Promise<Result> {
   if (target.base.port) return warn('http', `not checked: ${target.base.host} has a port of its own, so where plain HTTP would be is not known`);
   const plain = new URL('/', target.base);
   plain.protocol = 'http:';
@@ -227,7 +229,7 @@ async function redirectsToHttps(target: Target): Promise<Result> {
   return fail('http', `http://${plain.host}/ answered ${reply.status}${location ? ` to ${location}` : ''}; it should send browsers on to https://${target.base.hostname}/`);
 }
 
-async function websocket(target: Target): Promise<Result> {
+export async function websocket(target: Target): Promise<Result> {
   const result = await websocketProbe(target.base, { insecure: target.insecure });
   const detail = `switched to a WebSocket in ${result.upgradeMs} ms, answered in ${result.answerMs} ms`;
   if (result.closeCode !== 1000) return warn('websocket', `${detail}, but closed with code ${result.closeCode ?? 'none'} rather than 1000`);

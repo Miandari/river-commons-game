@@ -40,6 +40,15 @@ an export are in `docs/DATA.md`.
 - [ ] The admin overview's "Server and storage" shows the bucket, uploads that went through, and
   backups.
 
+**The play site**, if it runs on the same machine (`docs/PLAY.md`, `docs/DEPLOY.md`):
+
+- [ ] Nothing needs to change for a study. The research container reads and checks only the
+  research files (it runs with `SITE=research`, so its `validate` and its start never read
+  `config/play/`), and the play site has its own container, data, CPU cap and memory limit.
+- [ ] For a big session you may **Pause play** in the play site's admin pages
+  (`https://<play domain>/admin`, with the play site's own admin token) before it starts: new play
+  games stop, running ones finish. **Resume play** there after the session.
+
 **A pilot:**
 
 - [ ] Run a small batch on the platform, enough for a few games.
@@ -90,6 +99,11 @@ be put into games. Pause on the platform too, so that nobody new is sent.
 
 **Changing a file during a study** needs a restart: see `docs/CONFIG.md`, "Changing files during a
 study", and `docs/DEPLOY.md`, step 13. Restart only when no game is running.
+
+**The play site during a session.** Leave it as it is, or paused if you paused it. Do not download
+play data (its admin "Download", or the export CLI in the play container) while a session runs: the
+export works in the play process and reads its whole database, which takes CPU the machine shares
+with the research server. Download it after the session.
 
 ## After
 

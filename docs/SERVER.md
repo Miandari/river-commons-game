@@ -22,6 +22,7 @@ npx vitest run apps/server           # the tests
 | variable | default | meaning |
 |---|---|---|
 | `NODE_ENV` | `development` | `development`, `production` or `test` |
+| `SITE` | `research` | `research`: the studies, as below. `play`: the public play site (`docs/PLAY.md`, and "The play site" below): it reads `config/play/` and the maps, no study file, and needs a data folder of its own |
 | `PORT` | `2567` | HTTP and WebSocket port (`0` picks a free one) |
 | `DATA_DIR` | `<repo>/data` | the database `river.sqlite` and the archive |
 | `ADMIN_TOKEN` | made for each run and printed | bearer token for `/api/admin`; required (16 characters or more) in production; only letters, digits and `. _ ~ + / = -`, the characters a browser can send in a Bearer header (for example `openssl rand -hex 24`) |
@@ -30,7 +31,7 @@ npx vitest run apps/server           # the tests
 | `CLIENT_DIR` | `<repo>/apps/client/dist` | the built client |
 | `GCS_BUCKET` | none | archive and backup bucket (data part) |
 | `GCS_PREFIX` | `''` | prefix for objects in the bucket |
-| `BACKUP_MINUTES` | `30` | minutes between database backups; `0` for none |
+| `BACKUP_MINUTES` | `30` (`0` with `SITE=play`) | minutes between database backups; `0` for none. A play site refuses a value above 0, and any `GCS_BUCKET` ("The play site makes no backups and uploads nothing: leave GCS_BUCKET empty and BACKUP_MINUTES at 0 for it.") |
 | `BACKUP_KEEP` | `48` | how many backups stay in `DATA_DIR/backups` |
 | `DRAIN_SECONDS` | `360` | how long a shutdown lets running games finish (a default game is 305 s) |
 | `API_RATE_PER_MINUTE` | `600` | API requests each address may make in a minute, and at once (see Limits); lab computers can share one public address |
@@ -40,7 +41,7 @@ Values given in the environment are taken from the current folder. The defaults 
 
 ## Start-up, in order (`src/server.ts`)
 
-1. **Config.** `Catalog.load(CONFIG_DIR)` runs `validateAll`. Problems stop the start: the process prints them in plain words and exits 1. Warnings (a placeholder consent text, example links or completion codes, a fill bot that may starve, an instruction override that does not fit every condition) are logged, and so is each listed condition whose whole game (rounds, countdowns and breaks) lasts longer than `DRAIN_SECONDS`, since a restart during one would interrupt it. Every study's browser copy is built now, once per study and condition.
+1. **Config.** `Catalog.load(CONFIG_DIR)` runs `validateAll(CONFIG_DIR, 'research')`, which never reads `config/play/`. Problems stop the start: the process prints them in plain words and exits 1. Warnings (a placeholder consent text, example links or completion codes, a fill bot that may starve, an instruction override that does not fit every condition) are logged, and so is each listed condition whose whole game (rounds, countdowns and breaks) lasts longer than `DRAIN_SECONDS`, since a restart during one would interrupt it. Every study's browser copy is built now, once per study and condition.
 2. **Database.** `Db.open(DATA_DIR/river.sqlite)`: WAL, `synchronous = NORMAL`, foreign keys on, busy timeout 5 s, then every pending migration. Then `Checkpoints.start` (below): the server's connection stops checkpointing by itself and a thread of its own does it.
 3. **Sync.** Every study and every condition is upserted into `studies` and `conditions` (a study keeps its `paused` flag), and each new version of a study file with its consent text is added to `study_versions` (new sessions record theirs in `sessions.study_hash`). A warning is logged when the pay or the platform settings (codes, links) changed for a study that has sessions: they keep what they saw. A study or condition that sessions use but whose file is gone (removed or renamed) is added back to the catalog as retired, from the database's copy (the newest version the sessions used; `conditions.settings_json` and `map_json`), with a warning naming the file and its sessions: those sessions go on (their pages, their queue, their done screen), but a retired condition is never given to anyone new and a retired study's link lets nobody new in (`unknown_study`). `npm run validate -- --data <DATA_DIR>` names such files before a restart.
 4. **Services.** `SessionService`, `GameWriters`, `LiveRegistry`, then `createArchive(core)`.
@@ -49,7 +50,11 @@ Values given in the environment are taken from the current folder. The defaults 
 7. **Rooms.** `registerRooms(gameServer, deps)` defines the rooms and returns `{ drain(seconds) }`.
 8. **Listen** on `PORT` on every address (`StartOptions.host` names one address instead; the tests use 127.0.0.1). Then the request gate (`src/http/gate.ts`) goes in front of Colyseus's listener and Express: Colyseus reads and parses a matchmaking body of any size before any check, so the gate answers a `POST /matchmake/...` with 413 before anything reads it when it has no `Content-Length` or more than 8 kB (join options are well under 1 kB), limits matchmaking requests per address like the API, and answers `OPTIONS` outside `/matchmake/` with 404. A refused body is read and thrown away for up to 2 MB or 5 s so that the reply reaches the sender, then the connection is cut. WebSocket upgrades are not request events and pass untouched. Then `archive.start()`.
 
-`src/index.ts` is the process: it parses the environment, starts the server, prints the study links (for Prolific with the `{{%PROLIFIC_PID%}}` placeholders to paste into Prolific) and, outside production, the admin token made for this run.
+With `SITE=play` the start differs in four places (see "The play site" below): step 1 reads the play site's files instead (`readPlay`, then `Catalog.forPlay`); step 2 opens the database with `PLAY_SITE_MIGRATIONS`; step 5 also releases every play session still waiting; step 7 defines the game room and the lobby room (`registerPlaySite`) instead of the queue.
+
+`src/index.ts` is the process: it parses the environment, starts the server, prints the study links (on the play site the line "Play site: <PUBLIC_URL>/" instead) (for Prolific with the `{{%PROLIFIC_PID%}}` placeholders to paste into Prolific) and, outside production, the admin token made for this run.
+
+`npm run validate` with `SITE` unset checks both sites' files and lists the problems by site: those in `config/play/` under "N problems in config/play/. The play site cannot start until they are fixed.", with "The research server can." when nothing else is wrong; every other problem (studies, conditions, the shared maps) under "must be fixed before the server can start". `npm run export -- --study play` leaves out `private/` and its closing lines about platform ids and bonus files: study play has neither.
 
 ### Start-up recovery (`src/recovery.ts`)
 
@@ -57,7 +62,7 @@ No game can be running when the process starts, so every game still `running` wa
 
 ### Shutdown (SIGTERM, SIGINT)
 
-`RunningServer.stop()`, in order: `sessions.stopAccepting()` (new participants get `study_paused` with `why: 'restarting'`; everyone already in goes on), `rooms.drain(DRAIN_SECONDS)`, `gameServer.gracefullyShutdown(false)` (disconnects clients, closes the WebSocket and HTTP servers; open HTTP connections are cut after 2 s), `writers.closeAll()` (a last flush of every writer; rows that still cannot be written are logged as lost), `archive.stop()`, `checkpoints.stop()` (ends the checkpoint thread and its connection), `db.close()` (the last connection, so SQLite checkpoints what is left and removes the log). Then the process exits with 0. A second signal exits at once with 1. An uncaught exception or unhandled rejection is logged and stops the server the same way without waiting for games (drain 0), exit 1, so the last second of rows is not lost; the next start recovers the games.
+`RunningServer.stop()`, in order: `sessions.stopAccepting()` (new participants get `study_paused` with `why: 'restarting'`; everyone already in goes on; on the play site also `play.stopAccepting()`, below), `rooms.drain(DRAIN_SECONDS)`, `gameServer.gracefullyShutdown(false)` (disconnects clients, closes the WebSocket and HTTP servers; open HTTP connections are cut after 2 s), `writers.closeAll()` (a last flush of every writer; rows that still cannot be written are logged as lost), `archive.stop()`, `checkpoints.stop()` (ends the checkpoint thread and its connection), `db.close()` (the last connection, so SQLite checkpoints what is left and removes the log). Then the process exits with 0. A second signal exits at once with 1. An uncaught exception or unhandled rejection is logged and stops the server the same way without waiting for games (drain 0), exit 1, so the last second of rows is not lost; the next start recovers the games.
 
 ## Services (`ServerDeps`, `src/deps.ts`)
 
@@ -174,7 +179,7 @@ What is happening now, in memory, for the admin pages: `setQueue(queue)`, `remov
 | `POST /api/session` | `CreateSessionRequestSchema`: 201 for a new session, 200 for a resumed one. The body is `CreateSessionResponse`, with `deviceProblems`. A link with missing or wrong ids is `bad_link` with `idErrors` and the study's `platform` (`PublicPlatform`, so the start screen knows when a researcher types the ids) |
 | `GET /api/session` | `SessionView` for the bearer token and the tab in `x-river-tab` |
 | `POST /api/session/step` | `StepRequestSchema`; the next `SessionView` |
-| `GET /api/health` | `{ ok: true, codeVersion, accepting, disk: { freeBytes, databaseBytes, backupsBytes, low } }` (`low`: free space under twice the database) |
+| `GET /api/health` | `{ ok: true, accepting }`; with the admin token as `Authorization: Bearer`, also `codeVersion` and `disk: { freeBytes, databaseBytes, backupsBytes, low }` (`low`: free space under twice the database). The posted play link makes the hostname public, and the code version matches the public repo's history, so nobody else gets them. A wrong token is not counted as on the admin routes; it only gets the short answer |
 | `/api/admin/*` | the router from `src/http/admin/index.ts`. It checks the `ADMIN_TOKEN` bearer token itself, in constant time (`src/http/admin/guard.ts`), and shuts out an address that sends 10 wrong tokens in 15 minutes for the rest of those 15 minutes, even with the right token. There is no separate check in front of it |
 | `/`, `/s/*`, `/admin`, `/admin/*` | `index.html` from `CLIENT_DIR`, `Cache-Control: no-cache` |
 | other files in `CLIENT_DIR` | `assets/*` (Vite's hashed files) cached for a year, `immutable`; the rest `no-cache` |
@@ -271,6 +276,94 @@ For every server test, the rooms' and the data part's included:
 `test/core/colyseus.test.ts` shows a room defined on a running test server and joined with `@colyseus/sdk`, its `onAuth` checking the session.
 
 Real-time tests wait for what they expect (a message, a row, a state) with generous limits, never for a fixed time: `test/rooms/helpers.ts` has `Inbox.first` and `next`, `eventually` and `within`, each giving up after `WAIT_MS` (30 s) with a message that says what did not come; `vi.waitFor` calls get 20 s. A test that must hold a limit fixed uses its own clock (the rate limit's `now`, the queue's clock in `queue.test.ts`, the loop's `ManualClock`). Tests that run side by side share a study's queue, so `seatGroup` seats the groups of one study one after another: otherwise, on a busy machine, the queue pairs people from different tests (that was why two resilience tests failed under load). The suite's test timeout is 60 s, longer for the tests that play whole games.
+
+## The play site (`SITE=play`, `src/play/`)
+
+The public play site (`docs/PLAY.md`) is this server started a second time, with `SITE=play`, its
+own `DATA_DIR`, `PUBLIC_URL` and `ADMIN_TOKEN`. Inside it there is one world: the built-in study
+`play` (platform `play`, every optional step off), whose games are written, ended, recovered,
+archived, replayed, exported and shown in the admin pages by the code above. What it adds:
+
+| file | what |
+|---|---|
+| `play/site.ts` | `registerPlaySite(gameServer, deps, loadedPlay)`: the game room (`defineGameRoom`, the same as the research server's), the lobby room, the `PlayService` and the pruner; its `drain` stops new games, waits for the running ones and their results, then closes the lobbies. `releaseWaitingPlay` |
+| `play/service.ts` | `PlayService`: visitors, lobbies, codes, the limits, starting every play game, results, games nobody plays. Plain logic on the clock it is given; `tick()` runs every second |
+| `play/lobby-room.ts` | `LobbyRoom` (`ROOMS.lobby`): a lobby member's connection, the queue room's twin (`docs/ROOMS.md`) |
+| `play/routes.ts` | `/api/play` (`PLAY_PATHS`) |
+| `play/limits.ts` | `AddressLimits`: per address, in memory only |
+| `play/guards.ts` | the event loop's delay and the free disk space, read in the background |
+| `play/results.ts` | `playResult`: a game's `PlayResult` from the database |
+| `play/prune.ts` | `PlayPruner`: the full record of old games, removed in batches (`docs/DATA.md`) |
+| `play/tables.ts` | the play tables (migrations 300 to 399, `src/db/migrations/play.ts`) |
+| `http/admin/play.ts` | the admin overview's "Play site" card, `GET /api/admin/play` |
+
+**Its own files and data.** `readPlay(CONFIG_DIR)` reads `config/play/play.yaml`, its rules'
+conditions in `config/play/conditions/` and the maps they use; without the file the server stops
+with "SITE is play, but there is no config/play/play.yaml.". `Catalog.forPlay` makes the catalog of
+the built-in study and those conditions only, so `catalog.rules('play', conditionId)`,
+`versionHash('play')` and `syncCatalog` work as for a study. `Db.open(file, PLAY_SITE_MIGRATIONS)`
+applies every research migration and the play ones. Before migrating, each site marks the
+database as its own in SQLite's `application_id` (research `0x52435253`, play `0x52435053`; `Db`'s
+`SITE_MARKS`), and refuses one the other site marked. A database from before the marks is told by
+what is in it: a play server refuses one with studies, games or sessions of any study but `play`
+("This database holds research sessions. Give the play site its own DATA_DIR."), and a research
+server one with migrations 300 to 399 or a `play` study ("This database belongs to the play site.
+Start it with SITE=play, or set DATA_DIR to the research data."). The check and the mark are one
+`BEGIN IMMEDIATE` transaction, so of two servers opening one fresh folder at once the second is
+refused, and so is a site started on a folder the other one is running on. Swapped volumes are
+caught before anything is written.
+
+**Three `SessionService` methods**, used only by the play site: `startUnlinked(studyId,
+conditionId, { tab, device })` (a session at `waiting` with its own id as `participant_id`, `{}`
+as platform ids, and its first token), `browserToken(sessionId, presented)` (the token the browser
+holds if it belongs to the session, else a new one) and `moveTab(sessionId, tab)` (a `takeover`
+row and the takeover event, so the game room closes the old tab's connection). Seating, the end,
+an interruption and a failed launch use today's `seat`, `gameEnded`, `interrupt` and
+`endInQueue(id, 'released')`.
+
+**Starting a game.** `PlayService` checks the guards, makes a session per person
+(`startUnlinked`), a `GamePlan` with the computer players of the chosen group (each kind's `bot`,
+with `hungerBelow` only under rules with health; with fill the people keep their lobby places'
+seats and computer players take the others), and calls the launcher exactly as the queue does;
+`Match.start` saves the game and seats the sessions. Then it writes `play_games` and `play_seats`,
+and waits for the game's `settled` to make the result. A launch that fails releases the sessions.
+
+**HTTP.** `/api/play` is mounted only on the play site, under the API's rate limit and `no-store`,
+with its own JSON parser (4 kB) in front of the API's. `static.ts` serves `play.html` for `/` and
+`/j/*code`, with the play file's `name` in its `<title>` and the description and link preview tags
+in its head, filled in at each request by `http/play-page.ts` (whole addresses from `PUBLIC_URL`,
+none without it), and `/play-preview.png` with `Cross-Origin-Resource-Policy: cross-origin`;
+`/admin` and `/s/*` stay on `index.html`. On the research server `/api/play/*` is an unknown API
+path (`not_found`), `/j/*` is no page, `/play.html` and `/play-preview.png` answer 404 however they
+are spelt (percent-encoded, another case, dot segments), though the build holds them, and `/` is
+today's `index.html`. A refused game or lobby (`play_busy`) carries `Retry-After: 60`.
+
+| error | status | when |
+|---|---|---|
+| `play_closed` | 503 | play is paused (`why: paused`) or the site is shutting down (`why: restarting`) |
+| `play_busy` | 503 | no room for a new game or lobby: `busy` is `site`, `address` or `lobbies` |
+| `no_lobby` | 404 | no open lobby has that code (unknown or closed: the same answer) |
+| `lobby_full` | 409 | every place of the lobby holds a person |
+| `bad_code` | 422 | not 8 symbols of `CODE_ALPHABET` |
+| `in_game` | 409 | the visitor's game is still running |
+| `removed` | 403 | the creator took this visitor out of the lobby |
+| `play_device` | 409 | a phone or tablet cannot play |
+| `too_many_requests` | 429 | on a join: too many wrong codes or refused tries from this address in 10 minutes, or 3 wrong ones during a lockout ("Too many tries. Please wait 10 minutes and try again."); joins that work never count |
+
+**Shutdown.** `play.stopAccepting()`: new games, lobbies and joins get `play_closed` (`why:
+restarting`), lobbies with no running game get `closed { why: 'restarting' }` at once, and Start
+in the others is refused (`start_refused`, `restarting`). The drain lets running games finish
+(`DRAIN_SECONDS`; the play site's is 200 in the compose file, for a 185-second game); each lobby
+whose game settles gets its `result`, then `closed`. `GET /api/play/place` answers with the result
+while HTTP is up. Then the rest of the shutdown as above. A crash is recovered at the next start:
+the games are interrupted (`crash`) and the result a browser asks for is rebuilt from the
+database, without the names, which only lived in memory.
+
+**Errors.** As on the research server, an uncaught error stops the play site (drain 0); Docker
+restarts it. `LobbyRoom` runs every hook and message in a guard that logs and never throws, and
+every `PlayService` timer catches and logs its own errors.
+
+**Backups.** None: the play site makes no backups and uploads nothing.
 
 ## Choices made where the spec left room
 

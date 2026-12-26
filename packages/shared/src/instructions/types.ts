@@ -72,6 +72,11 @@ export interface InstructionOptions {
   players?: { min: number; max: number };
   /** Computer players may take empty seats (waiting.onShortfall: fill_bots). */
   botsMayFill?: boolean;
+  /**
+   * How many of the other players are computer players, when the game's seats say nothing of it
+   * (the play site chooses them; research conditions name theirs in bots.seats and leave this out).
+   */
+  computers?: number;
   pay?: PayText;
   /** Replaces a page's title or body, by page id. */
   overrides?: Partial<Record<PageId, PageOverride>>;

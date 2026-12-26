@@ -1,0 +1,8 @@
+# The play site's points rules with a 2-minute game, for the end-to-end tests that need a game to
+# hold its place for a while (the busy screens), however slow the machine is.
+id: e2e-play-long
+label: Play site end-to-end tests, points only, 2 minutes
+group: { size: 4, min: 2 }
+rounds: { durationSeconds: 120, countdownSeconds: 3 }
+starvation: { enabled: false }
+bots: { disclose: true, coordinate: true }
