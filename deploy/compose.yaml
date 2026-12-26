@@ -116,7 +116,8 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
+      # Optional: the Caddyfile's global "email" line, only when ACME_EMAIL is set.
+      ACME_EMAIL_OPTION: ${ACME_EMAIL:+email ${ACME_EMAIL}}
       # A Caddyfile cannot leave a site out, so a site with no hostname gets an address nobody can
       # reach: plain HTTP (no certificate is asked for) on a port that is not published.
       DOMAIN: ${DOMAIN:-http://localhost:8081}

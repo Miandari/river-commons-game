@@ -378,8 +378,9 @@ openssl rand -hex 24                     # a new admin token: copy it (once per 
 nano .env
 ```
 
-Fill in, for every arrangement, `COMPOSE_PROFILES` (`research`, `play` or `research,play`) and
-`ACME_EMAIL`. Then for each site you run:
+Fill in, for every arrangement, `COMPOSE_PROFILES` (`research`, `play` or `research,play`).
+`ACME_EMAIL` is optional: an address for the Let's Encrypt account, or empty for none; certificates
+are issued and renewed the same way. Then for each site you run:
 
 - **Research:** `DOMAIN`, `ADMIN_TOKEN` (a token you just made), `RESEARCH_CONFIG` (the folder
   from step 7, as the absolute path it printed), `GCS_BUCKET` (the bucket from step 3) and
@@ -901,7 +902,7 @@ proxy in front (a lab machine, for example), should run with `TRUST_PROXY=loopba
 
 **Trying the stack on your own computer**, with Docker Desktop: in `deploy/.env` set
 `COMPOSE_PROFILES=research` and `DOMAIN=localhost` (Caddy then makes its own certificate), with an
-`ADMIN_TOKEN` and `ACME_EMAIL`, and leave `GCS_BUCKET` empty. Then, from the repository:
+`ADMIN_TOKEN`, and leave `GCS_BUCKET` empty. Then, from the repository:
 
 ```sh
 (cd deploy && docker compose up -d --build)

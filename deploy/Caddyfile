@@ -3,7 +3,9 @@
 # for localhost its own), plain HTTP sent on to HTTPS, WebSockets passed through. The settings come
 # from deploy/.env; compose.yaml gives a site that is not used an address nobody can reach.
 {
-	email {$ACME_EMAIL}
+	# "email <ACME_EMAIL>" when deploy/.env sets ACME_EMAIL (compose.yaml builds the line), else
+	# nothing: Let's Encrypt needs no email, and Caddy renews certificates by itself.
+	{$ACME_EMAIL_OPTION}
 
 	# HTTP/1.1 and HTTP/2 only (no HTTP/3), so only TCP ports 80 and 443 need to be open.
 	servers {

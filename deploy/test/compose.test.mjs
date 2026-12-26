@@ -22,11 +22,30 @@ const { app, play, caddy } = compose.services;
 
 /** A compose value with every ${NAME}, ${NAME:-default} and ${NAME:?message} filled from `env`. */
 function interpolate(value, env = {}) {
-  return String(value).replace(/\$\{([A-Z0-9_]+)(?::([-?])([^}]*))?\}/g, (_, name, kind, rest) => {
-    if (env[name]) return env[name];
-    if (kind === '?') throw new Error(`${name} is required: ${rest}`);
-    return kind === '-' ? rest : '';
-  });
+  // ${NAME}, ${NAME:-default}, ${NAME:?error} and ${NAME:+replacement}, nested as Docker Compose allows.
+  const text = String(value);
+  let out = '';
+  for (let i = 0; i < text.length; ) {
+    if (text[i] !== '$' || text[i + 1] !== '{') {
+      out += text[i++];
+      continue;
+    }
+    let depth = 1;
+    let j = i + 2;
+    for (; j < text.length && depth > 0; j++) {
+      if (text[j] === '{') depth++;
+      else if (text[j] === '}') depth--;
+    }
+    const match = /^([A-Z0-9_]+)(?::([-?+])([\s\S]*))?$/.exec(text.slice(i + 2, j - 1));
+    assert.ok(match, `cannot read ${text.slice(i, j)}`);
+    const [, name, kind, rest = ''] = match;
+    if (kind === '+') out += env[name] ? interpolate(rest, env) : '';
+    else if (env[name]) out += env[name];
+    else if (kind === '?') throw new Error(`${name} is required: ${rest}`);
+    else out += kind === '-' ? interpolate(rest, env) : '';
+    i = j;
+  }
+  return out;
 }
 
 /** The service's environment with the defaults, as Docker would give it with an empty .env. */
@@ -106,7 +125,7 @@ describe('compose.yaml', () => {
   });
 
   it('gives a site with no hostname an address nobody can reach', () => {
-    const env = envOf(caddy, { ACME_EMAIL: 'you@example.org' });
+    const env = envOf(caddy);
     const ports = ['DOMAIN', 'PLAY_DOMAIN', 'PLAY_OLD_DOMAIN'].map((name) => {
       const match = /^http:\/\/localhost:(\d+)$/.exec(env[name]);
       assert.ok(match, `${name} by default is ${env[name]}, not plain HTTP on localhost`);
@@ -114,7 +133,12 @@ describe('compose.yaml', () => {
     });
     assert.equal(new Set(ports).size, ports.length, 'each needs a port of its own');
     for (const port of ports) assert.ok(!caddy.ports.some((p) => p.split(':')[0] === port), `port ${port} must not be published`);
-    assert.throws(() => envOf(caddy), /ACME_EMAIL is required/);
+  });
+
+  it('gives Caddy an email line only when ACME_EMAIL is set', () => {
+    assert.equal(envOf(caddy).ACME_EMAIL_OPTION, '');
+    assert.equal(envOf(caddy, { ACME_EMAIL: 'you@example.org' }).ACME_EMAIL_OPTION, 'email you@example.org');
+    assert.match(caddyfile, /^\{\n(?:\t#[^\n]*\n)*\t\{\$ACME_EMAIL_OPTION\}\n/m, 'the line sits in the global options block');
   });
 });
 
